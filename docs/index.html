@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3b57">
+  <title>Bus Belfort</title>
+  <!-- Leaflet : bibliothèque de carte interactive (gratuite, légère, standard pour OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Bus Belfort</h1>
+    <span id="status" class="status"></span>
+  </header>
+
+  <div id="map"></div>
+
+  <!-- Boutons flottants sur la carte -->
+  <div class="fab-group">
+    <button id="btn-lines" class="fab" aria-label="Lignes et arrêts">☰</button>
+    <button id="btn-locate" class="fab" aria-label="Ma position">◎</button>
+  </div>
+
+  <!-- Panneau latéral : recherche d'arrêt + liste des lignes -->
+  <aside id="panel" class="panel" hidden>
+    <div class="panel-head">
+      <input id="search" type="search" placeholder="Chercher un arrêt ou une ligne…" autocomplete="off">
+      <button id="btn-close-panel" class="icon-btn" aria-label="Fermer">✕</button>
+    </div>
+    <ul id="stop-results" class="stop-results"></ul>
+    <div class="panel-tools">
+      <div class="tabs" id="category-tabs">
+        <button data-cat="urbain" class="active">Urbain</button>
+        <button data-cat="suburbain">Suburbain</button>
+        <button data-cat="scolaire">Scolaire</button>
+      </div>
+      <label class="sort">Tri
+        <select id="sort">
+          <option value="number">Numéro</option>
+          <option value="name">Nom</option>
+        </select>
+      </label>
+    </div>
+    <div class="panel-actions">
+      <button id="btn-show-all">Tout afficher</button>
+      <button id="btn-hide-all">Tout masquer</button>
+    </div>
+    <ul id="line-list" class="line-list"></ul>
+  </aside>
+
+  <!-- Fiche d'un arrêt (s'ouvre en bas de l'écran) -->
+  <section id="sheet" class="sheet" hidden>
+    <div class="sheet-head">
+      <div>
+        <h2 id="sheet-title"></h2>
+        <div id="sheet-lines" class="badges"></div>
+      </div>
+      <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer">✕</button>
+    </div>
+    <div id="sheet-filters" class="chips"></div>
+    <p class="hint">Horaires théoriques (GTFS)</p>
+    <ul id="departures" class="departures"></ul>
+    <button id="btn-more" class="more" hidden>Voir plus</button>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>

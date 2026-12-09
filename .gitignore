@@ -1,0 +1,5 @@
+# Fichiers GTFS décompressés (on garde seulement gtfs.zip)
+gtfs/
+__pycache__/
+*.pyc
+.venv/

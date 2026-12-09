@@ -1,0 +1,72 @@
+# Appli Optymo 2026 — remplacement de l'app Optymo (Belfort)
+
+## Objectif
+Application mobile (PWA installable) de transport en commun pour le réseau Optymo (Belfort),
+qui remplace l'app officielle actuellement en panne. Usage principal : trajet Maison -> UTBM en ligne 3.
+Projet de quelques jours, usage personnel pour l'instant.
+
+## Utilisateur
+- Téléphone : Android (Redmi Note 14 5G), navigateur Chrome
+- Maison : arrêt "Multiplexe" (station parente 10139 ; quais 20267 et 20268)
+- Travail : arrêt "Sévenans UTBM" (station parente 10148 ; quais 20285 et 20286)
+  ATTENTION : ne pas confondre avec "Techn'Hom 1/UTBM" (10133), un autre arrêt
+- Ligne habituelle : 3 (Valdoie - Gare TGV / Châtenois). La ligne 2 passe aussi à Multiplexe.
+- Ne veut PAS coder lui-même : Claude écrit tout le code, l'utilisateur teste sur son téléphone.
+- Débutant en JS/HTML/CSS et GitHub, connaît Python/C/C++. Expliquer brièvement les choix techniques, en français.
+- Compte GitHub : ValentinLivet
+
+## Architecture (décidée le 2026-12-10) : SANS SERVEUR
+- L'API temps réel Optymo renvoie `access-control-allow-origin: *` : le navigateur peut l'appeler directement,
+  donc pas de backend FastAPI. Si Optymo bloque un jour ce CORS : ajouter un petit proxy Cloudflare Worker (gratuit).
+- Front : site statique HTML/CSS/JavaScript simple, sans outil de build (pas de Vite, pas de framework),
+  dans le dossier `docs/`. Carte Leaflet (chargée depuis le CDN unpkg) + tuiles OpenStreetMap.
+- Hébergement : GitHub Pages (gratuit), servi depuis le dossier `docs/` de la branche `main`.
+- Données statiques : `scripts/build_gtfs.py` (Python 3.12, bibliothèque standard uniquement) lit `gtfs.zip`
+  et génère des JSON compacts dans `docs/data/`. Relancer ce script à chaque nouveau GTFS.
+- Stockage local utilisateur (favoris, maison/travail) : localStorage.
+
+## Commandes
+- Générer les données : `py -3.12 scripts/build_gtfs.py`
+- Lancer en local : `py -3.12 -m http.server 8000 --directory docs` puis http://localhost:8000
+- Sur ce PC, `python` pointe vers le Microsoft Store : toujours utiliser `py -3.12`.
+
+## Sources de données
+1. API temps réel Optymo (JSON, non documentée, peut casser) :
+   https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_urb.php
+   -> Renvoie `[]` la nuit (aucun bus). TOUJOURS vérifier la structure réelle en journée avant de coder le parsing.
+2. GTFS statique : dataset "Réseau urbain Optymo" sur transport.data.gouv.fr (urbain + suburbain + scolaire).
+   Fichier actuel valide du 2026-09-01 au 2027-07-11 (feed_info.txt). À remplacer avant expiration.
+3. GTFS-RT éventuel : non vérifié.
+
+## Fonctionnalités
+### Base
+- Carte de la ville + position temps réel des bus
+- Infos bus (ligne, direction)
+- Affichage et filtre/tri des lignes
+- Affichage des arrêts
+- Position de l'utilisateur (Geolocation API)
+- Horaires de passage par arrêt
+### Personnalisées (après la base)
+- Prochains passages à un ou plusieurs arrêts : horaire annoncé (GTFS) vs prédiction calculée (temps réel)
+- "Heure limite pour partir de chez moi" = heure du bus - temps de marche jusqu'à l'arrêt - marge
+  (temps de marche et marge : à demander à l'utilisateur)
+- Favoris : lignes et arrêts
+
+## Ordre de développement
+1. GTFS -> JSON + carte (lignes, arrêts, position) + horaires théoriques par arrêt
+2. Analyse de l'API temps réel (en journée) + bus en temps réel sur la carte
+3. Mise en ligne sur GitHub Pages + installation PWA sur le téléphone
+4. Écran "Maison -> UTBM" avec heure limite de départ
+5. Favoris, annoncé vs prédit, finitions
+
+## Conventions
+- Code : noms de variables en anglais, commentaires en français
+- Petits commits Git, un par fonctionnalité
+- Ne jamais committer de secrets ; pas de clé API requise
+- Avant d'ajouter une dépendance, la justifier en une phrase
+- Tester avec des données réelles avant de déclarer une fonctionnalité terminée
+- Respecter la licence ODbL des données GTFS (mention de la source dans l'app)
+
+## Risques connus
+- L'API temps réel Optymo n'est pas officielle : prévoir un mode dégradé (horaires théoriques GTFS seuls).
+- Le GTFS expire (2027-07-11) : relancer build_gtfs.py avec le nouveau fichier.
