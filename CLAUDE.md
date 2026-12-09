@@ -21,6 +21,9 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Front : site statique HTML/CSS/JavaScript simple, sans outil de build (pas de Vite, pas de framework),
   dans le dossier `docs/`. Carte Leaflet (chargée depuis le CDN unpkg) + tuiles OpenStreetMap.
 - Hébergement : GitHub Pages (gratuit), servi depuis le dossier `docs/` de la branche `main`.
+  Dépôt public : https://github.com/ValentinLivet/bus-belfort
+  Site en ligne : https://valentinlivet.github.io/bus-belfort/ (mis à jour ~1 min après chaque `git push`)
+  GitHub CLI installé : `C:\Program Files\GitHub CLI\gh.exe` (connecté au compte ValentinLivet)
 - Données statiques : `scripts/build_gtfs.py` (Python 3.12, bibliothèque standard uniquement) lit `gtfs.zip`
   et génère des JSON compacts dans `docs/data/`. Relancer ce script à chaque nouveau GTFS.
 - Stockage local utilisateur (favoris, maison/travail) : localStorage.
