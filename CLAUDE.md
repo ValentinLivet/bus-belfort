@@ -49,6 +49,14 @@ Projet de quelques jours, usage personnel pour l'instant.
 2. GTFS statique : dataset "Réseau urbain Optymo" sur transport.data.gouv.fr (urbain + suburbain + scolaire).
    Fichier actuel valide du 2026-09-01 au 2027-07-11 (feed_info.txt). À remplacer avant expiration.
 3. GTFS-RT éventuel : non vérifié.
+4. Vélos en libre-service (VLS, opérés par Fifteen) : GBFS 2.2, 32 stations, aucun vélo hors station.
+   https://data.optymo.fr/vls/gbfs.json existe mais ses sous-fichiers N'ONT PAS de CORS ->
+   on lit la copie identique https://gbfs.partners.fifteen.eu/gbfs/2.2/belfort/en/station_{information,status}.json
+   (CORS *, vérifiée identique le 2026-12-10), avec data.optymo.fr en secours.
+5. Autopartage (ALS) : GBFS https://data.optymo.fr/als/ (CORS *), 53 stations, ~1 voiture par station,
+   `num_bikes_available` = nombre de voitures, `vehicle_types_available` = modèles. Noms = codes ("PAR30") :
+   l'appli affiche l'arrêt de bus le plus proche.
+   Le service worker ne met JAMAIS en cache les données d'un autre domaine (sauf Leaflet sur unpkg).
 
 ## Fonctionnalités
 ### Base
@@ -82,7 +90,9 @@ Projet de quelques jours, usage personnel pour l'instant.
    liste des lignes, onglet ★ des lignes, arrêts favoris en tête du panneau et dans "Mon trajet"
    (3 prochains passages, limités aux lignes favorites). Lignes favorites affichées au démarrage.
    Bus qui glissent en 1,5 s entre deux positions (glideMarker).
-7. RESTE : test terrain de la prédiction ; idée : estimer la position actuelle du bus le long du tracé
+7. FAIT : vélos et autopartage sur la carte (boutons "Vélos" / "Autopartage", choix mémorisé dans
+   localStorage "sharingLayers", rafraîchis toutes les 60 s).
+8. RESTE : test terrain de la prédiction ; idée : estimer la position actuelle du bus le long du tracé
 
 ## Conventions
 - À chaque modification de app.js ou style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone)

@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "bus-belfort-v1";
+const CACHE = "bus-belfort-v2";
 
 // Fichiers indispensables, téléchargés dès l'installation
 const APP_SHELL = [
@@ -40,8 +40,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
 
-  // Temps réel Optymo et fond de carte OpenStreetMap : toujours le réseau, jamais de cache
-  if (url.hostname.endsWith("optymo.fr") || url.hostname.endsWith("openstreetmap.org")) return;
+  // Données en direct (bus, vélos, autopartage) et fond de carte : toujours le réseau, jamais de cache.
+  // Seuls nos propres fichiers et la bibliothèque Leaflet (unpkg) passent par le cache.
+  if (url.origin !== self.location.origin && url.hostname !== "unpkg.com") return;
 
   // Page principale : réseau d'abord (pour avoir les mises à jour), cache si hors ligne
   if (request.mode === "navigate") {
