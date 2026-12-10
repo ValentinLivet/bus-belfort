@@ -3,13 +3,13 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "bus-belfort-v5";
+const CACHE = "bus-belfort-v6";
 
 // Fichiers indispensables, téléchargés dès l'installation
 const APP_SHELL = [
   "./",
   "index.html",
-  "manifest.webmanifest",
+  "manifest.webmanifest?v=2",
   "icons/icon-192.png",
   "icons/logo.svg",
   "data/routes.json",
@@ -28,7 +28,10 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));
+  // cache: "reload" : on prend les fichiers sur le serveur, pas dans le cache du navigateur
+  // (sinon on pouvait mettre en mémoire une ancienne version, ex. l'ancien nom dans le manifeste)
+  event.waitUntil(caches.open(CACHE).then((cache) =>
+    cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: "reload" })))));
   self.skipWaiting(); // la nouvelle version prend la main sans attendre
 });
 

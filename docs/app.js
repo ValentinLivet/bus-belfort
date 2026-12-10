@@ -770,14 +770,13 @@ function vehicleHeading(vehicle) {
 
 // ---------- Bus en mouvement continu ----------
 // Entre deux positions réelles (toutes les 20 à 40 s, avec ~25 s de retard), on fait avancer
-// chaque bus le long du tracé de sa ligne à sa vitesse estimée. Règles de prudence :
+// en continu chaque bus le long du tracé de sa ligne à sa vitesse estimée. Règles de prudence :
 //  - on rattrape le retard des données (la position affichée est celle estimée maintenant) ;
 //  - on ne dépasse pas le prochain arrêt de sa course (ni 150 m si la course est inconnue) ;
 //  - on n'estime pas plus de 60 s après la dernière position réelle ;
 //  - pas de marche arrière : si le vrai bus est un peu en retrait, on attend qu'il nous rattrape ;
 //    s'il a de l'avance, on accélère pour le rattraper en ~3 s ; écart énorme : on se recale.
 
-const MOTION_TICK = 1000;            // ms entre deux pas
 const MOTION_MAX_ESTIMATE = 60;      // s d'estimation au maximum après une position réelle
 const MOTION_DEFAULT_SPEED = 4;      // m/s (~15 km/h, vitesse moyenne d'un bus en ville, arrêts compris)
 const MOTION_MAX_SPEED = 14;         // m/s (~50 km/h)
@@ -831,11 +830,28 @@ function updateMotion(vehicle, heading) {
   return true;
 }
 
-// Fait avancer tous les bus animés d'un pas
-function motionTick() {
-  if (!motionEnabled || document.hidden || state.view !== "map") return;
+// Cap de la route autour de la distance s, lissé : direction entre deux points du tracé
+// 15 m avant et 15 m après (les petits zigzags du tracé ne font plus tourner la flèche)
+const HEADING_SMOOTHING = 15; // m
+function smoothHeading(m) {
+  const a = pointAt(m.routeId, m.p, m.display - HEADING_SMOOTHING);
+  const b = pointAt(m.routeId, m.p, m.display + HEADING_SMOOTHING);
+  const heading = headingBetween(a.lon * LON_M, a.lat * LAT_M, b.lon * LON_M, b.lat * LAT_M, 1)
+    ?? pointAt(m.routeId, m.p, m.display).heading;
+  return m.dir > 0 ? heading : (heading + 180) % 360;
+}
+
+// Fait avancer les bus animés : calcul à chaque image affichée (requestAnimationFrame,
+// ~60 fois par seconde) pour un mouvement parfaitement continu, sans à-coups.
+// Le navigateur suspend lui-même requestAnimationFrame quand l'appli n'est pas visible.
+let lastMotionFrame = null;
+function motionFrame(time) {
+  requestAnimationFrame(motionFrame);
+  const dt = lastMotionFrame === null ? 0 : Math.min((time - lastMotionFrame) / 1000, 1);
+  lastMotionFrame = time;
+  if (!motionEnabled || state.view !== "map" || map._animatingZoom || dt === 0) return;
   const now = Date.now();
-  const bounds = map.getBounds().pad(0.3);
+  const bounds = map.getBounds().pad(0.2);
   for (const [id, m] of Object.entries(motion)) {
     const marker = busMarkers[id];
     if (!marker) { delete motion[id]; continue; }
@@ -844,16 +860,27 @@ function motionTick() {
     let target = m.anchor + m.dir * m.speed * elapsed;
     if ((target - m.limit) * m.dir > 0) target = m.limit;
     const gap = (target - m.display) * m.dir;
+    const before = m.display;
     if (gap > MOTION_RESYNC || gap < -MOTION_MAX_BEHIND) m.display = target; // gros écart : on se recale
-    else if (gap > 0) m.display += m.dir * Math.min(gap, Math.max(gap / 3, 2 * m.speed)); // on avance / rattrape
+    else if (gap > 0) {
+      // On suit la cible ; si on est en retard, on accélère (rattrapage de l'écart en ~3 s)
+      const rate = Math.max(gap / 3, 2 * m.speed); // m/s
+      m.display += m.dir * Math.min(gap, rate * dt);
+    }
     // petit gap négatif : le vrai bus est un peu derrière l'estimation, on attend sur place
+    if (m.display === before && m.drawn) continue; // rien n'a bougé
     const point = pointAt(m.routeId, m.p, m.display);
-    rotateArrow(marker, m.dir > 0 ? point.heading : (point.heading + 180) % 360);
-    if (bounds.contains([point.lat, point.lon])) glideMarker(marker, [point.lat, point.lon], MOTION_TICK, true);
-    else marker.setLatLng([point.lat, point.lon]);
+    // Hors de l'écran : inutile de redessiner à chaque image, une fois par seconde suffit
+    if (!bounds.contains([point.lat, point.lon]) && m.drawn && now - m.drawnAt < 1000) continue;
+    if (marker.glideFrame) { cancelAnimationFrame(marker.glideFrame); marker.glideFrame = null; }
+    marker.setLatLng([point.lat, point.lon]);
+    const heading = smoothHeading(m);
+    if (marker.rotation === undefined || angleDiff(heading, marker.rotation) > 3) rotateArrow(marker, heading);
+    m.drawn = true;
+    m.drawnAt = now;
   }
 }
-setInterval(motionTick, MOTION_TICK);
+requestAnimationFrame(motionFrame);
 
 function setMotionEnabled(enabled) {
   motionEnabled = enabled;
