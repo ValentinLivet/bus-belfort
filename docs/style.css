@@ -54,7 +54,7 @@ html, body {
 /* ---- Écran "Mon trajet" ---- */
 .trip {
   position: fixed; top: 48px; left: 0; right: 0; bottom: 0; z-index: 1200;
-  background: #f3f5f8; overflow-y: auto;
+  background: #f3f5f8; overflow-y: auto; overflow-x: hidden;
   padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
 }
 .trip[hidden] { display: none; }
@@ -92,6 +92,21 @@ html, body {
 }
 .trip-settings input { width: 56px; font-size: 16px; padding: 4px 6px; text-align: center; }
 .empty { color: var(--muted); }
+
+/* ---- Favoris ---- */
+.star { font-size: 22px; color: var(--muted); }
+.star.on { color: #f2a900; }
+.sheet-actions { display: flex; align-items: center; }
+.line-list li .star { padding: 4px 6px; }
+.line-list li.empty { color: var(--muted); font-size: 14px; display: block; }
+.fav-card {
+  background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; cursor: pointer;
+}
+.fav-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fav-card-head .city { color: var(--muted); font-size: 12px; }
+.fav-card .departures li:last-child { border-bottom: none; }
+.fav-card .departures .time { max-width: 52vw; }
+.fav-hint { font-size: 14px; margin: 4px 0; }
 
 /* ---- Annoncé vs prédit ---- */
 /* Couleurs du retard : vert à l'heure, orange en retard, bleu en avance */
@@ -191,7 +206,9 @@ html, body {
   padding: 9px 0; border-bottom: 1px solid var(--line);
 }
 .departures .dest { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.departures .time { text-align: right; font-variant-numeric: tabular-nums; }
+.departures li { grid-template-columns: auto minmax(0, 1fr) auto; }
+.departures .time { text-align: right; font-variant-numeric: tabular-nums; max-width: 62vw; }
+@media (min-width: 700px) { .departures .time { max-width: 240px; } }
 .departures .time strong { display: block; font-size: 16px; }
 .departures .time small { color: var(--muted); font-size: 12px; }
 .departures .empty { display: block; color: var(--muted); padding: 12px 0; }

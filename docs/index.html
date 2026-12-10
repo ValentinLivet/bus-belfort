@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -40,6 +40,7 @@
     <ul id="stop-results" class="stop-results"></ul>
     <div class="panel-tools">
       <div class="tabs" id="category-tabs">
+        <button data-cat="favoris" aria-label="Lignes favorites">★</button>
         <button data-cat="urbain" class="active">Urbain</button>
         <button data-cat="suburbain">Suburbain</button>
         <button data-cat="scolaire">Scolaire</button>
@@ -73,6 +74,9 @@
     <ul id="trip-list" class="trip-list"></ul>
     <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
 
+    <h3 class="trip-subtitle">★ Mes arrêts favoris</h3>
+    <div id="fav-stops"></div>
+
     <details class="trip-settings">
       <summary>Réglages</summary>
       <label>Marche maison → Multiplexe
@@ -92,7 +96,10 @@
         <h2 id="sheet-title"></h2>
         <div id="sheet-lines" class="badges"></div>
       </div>
-      <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer">✕</button>
+      <div class="sheet-actions">
+        <button id="btn-fav-stop" class="icon-btn star" aria-label="Ajouter aux favoris">☆</button>
+        <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer">✕</button>
+      </div>
     </div>
     <div id="sheet-filters" class="chips"></div>
     <p class="hint">◉ en couleur : heure prédite (temps réel) · sinon horaire théorique</p>
@@ -102,6 +109,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

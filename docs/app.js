@@ -89,8 +89,48 @@ function serviceRunsOn(serviceId, date) {
 
 // ---------- Lignes ----------
 
+// ---------- Favoris (gardés dans le téléphone) ----------
+
+function loadFavorites() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("favorites") || "{}");
+    return { stops: saved.stops || [], lines: saved.lines || [] };
+  } catch {
+    return { stops: [], lines: [] };
+  }
+}
+
+const favorites = loadFavorites();
+
+function saveFavorites() {
+  try {
+    localStorage.setItem("favorites", JSON.stringify(favorites));
+  } catch { /* stockage indisponible : favoris valables pour cette visite seulement */ }
+}
+
+function isFavorite(kind, id) {
+  return favorites[kind].includes(id);
+}
+
+// kind : "stops" ou "lines"
+function toggleFavorite(kind, id) {
+  const list = favorites[kind];
+  const index = list.indexOf(id);
+  if (index >= 0) list.splice(index, 1);
+  else list.push(id);
+  saveFavorites();
+  if (!$("trip").hidden) renderFavoriteStops();
+}
+
+function starHtml(on) {
+  return on ? "★" : "☆";
+}
+
+// ---------- Lignes ----------
+
 function sortedRoutes() {
-  const list = state.routes.filter((r) => routeCategory(r) === state.category);
+  const list = state.routes.filter((r) =>
+    state.category === "favoris" ? isFavorite("lines", r.id) : routeCategory(r) === state.category);
   if (state.sort === "name") {
     list.sort((a, b) => a.long.localeCompare(b.long, "fr"));
   } else {
@@ -102,18 +142,28 @@ function sortedRoutes() {
 function renderLineList() {
   const list = $("line-list");
   list.innerHTML = "";
-  for (const route of sortedRoutes()) {
+  const routes = sortedRoutes();
+  if (routes.length === 0 && state.category === "favoris") {
+    list.innerHTML = `<li class="empty">Touche ☆ à côté d'une ligne pour l'ajouter à tes favoris.</li>`;
+  }
+  for (const route of routes) {
+    const fav = isFavorite("lines", route.id);
     const li = document.createElement("li");
     li.innerHTML = `
       <label>
         <input type="checkbox" ${state.visibleRoutes.has(route.id) ? "checked" : ""}>
         ${badgeHtml(route)}
         <span class="line-name">${route.long}</span>
-      </label>`;
+      </label>
+      <button class="icon-btn star${fav ? " on" : ""}" aria-label="Ligne favorite">${starHtml(fav)}</button>`;
     li.querySelector("input").addEventListener("change", (e) => {
       setRouteVisible(route.id, e.target.checked);
       renderStops();
       renderBuses();
+    });
+    li.querySelector(".star").addEventListener("click", () => {
+      toggleFavorite("lines", route.id);
+      renderLineList();
     });
     list.appendChild(li);
   }
@@ -159,14 +209,17 @@ function renderStopSearch() {
   const query = normalize($("search").value.trim());
   const results = $("stop-results");
   results.innerHTML = "";
-  if (query.length < 2) return;
-  const matches = state.stops
-    .filter((s) => normalize(s.name).includes(query))
-    .sort((a, b) => b.departures - a.departures)
-    .slice(0, 8);
+  // Sans recherche : on propose les arrêts favoris
+  const matches = query.length < 2
+    ? favorites.stops.map((id) => state.stops.find((s) => s.id === id)).filter(Boolean)
+    : state.stops
+      .filter((s) => normalize(s.name).includes(query))
+      .sort((a, b) => b.departures - a.departures)
+      .slice(0, 8);
   for (const stop of matches) {
     const li = document.createElement("li");
-    li.innerHTML = `<div>${stop.name} <span class="city">· ${stop.city}</span></div>
+    const star = isFavorite("stops", stop.id) ? "★ " : "";
+    li.innerHTML = `<div>${star}${stop.name} <span class="city">· ${stop.city}</span></div>
       <div class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</div>`;
     li.addEventListener("click", () => {
       closePanel();
@@ -178,12 +231,20 @@ function renderStopSearch() {
 
 // ---------- Fiche arrêt et horaires ----------
 
+function renderStopStar() {
+  const fav = state.currentStop && isFavorite("stops", state.currentStop.id);
+  $("btn-fav-stop").textContent = starHtml(fav);
+  $("btn-fav-stop").classList.toggle("on", fav);
+  $("btn-fav-stop").setAttribute("aria-label", fav ? "Retirer des favoris" : "Ajouter aux favoris");
+}
+
 async function openStop(stop) {
   state.currentStop = stop;
   state.lineFilter = null;
   state.shownCount = DEPARTURES_PAGE;
   $("sheet-title").textContent = stop.name;
   $("sheet-lines").innerHTML = stop.lines.map((id) => badgeHtml(state.routesById[id])).join("");
+  renderStopStar();
   $("departures").innerHTML = `<li><span class="empty">Chargement…</span></li>`;
   $("sheet").hidden = false;
   focusStop(stop);
@@ -313,6 +374,7 @@ function closeSheet() {
 function openPanel() {
   $("panel").hidden = false;
   $("btn-lines").classList.add("active");
+  renderStopSearch(); // affiche les arrêts favoris tant qu'on n'a rien tapé
 }
 
 function closePanel() {
@@ -456,6 +518,30 @@ function busPopup(vehicle) {
     </div>`;
 }
 
+// Fait glisser un bus de sa position affichée vers la nouvelle, en douceur (1,5 s)
+// au lieu de le faire "sauter". requestAnimationFrame = une étape à chaque image affichée.
+const GLIDE_DURATION = 1500;
+const GLIDE_MAX_JUMP = 1000; // m : au-delà (données bizarres), on téléporte sans animation
+
+function glideMarker(marker, target) {
+  const from = marker.getLatLng();
+  const to = L.latLng(target);
+  if (marker.glideFrame) cancelAnimationFrame(marker.glideFrame);
+  if (from.equals(to)) return;
+  if (document.hidden || from.distanceTo(to) > GLIDE_MAX_JUMP) {
+    marker.setLatLng(to);
+    return;
+  }
+  const start = performance.now();
+  const step = (time) => {
+    const p = Math.min(1, (time - start) / GLIDE_DURATION);
+    const ease = p * (2 - p); // ralentit en fin de mouvement
+    marker.setLatLng([from.lat + (to.lat - from.lat) * ease, from.lng + (to.lng - from.lng) * ease]);
+    marker.glideFrame = p < 1 ? requestAnimationFrame(step) : null;
+  };
+  marker.glideFrame = requestAnimationFrame(step);
+}
+
 // Ajoute, déplace ou retire les marqueurs de bus selon la dernière réponse et les lignes visibles
 function renderBuses() {
   const shown = new Set();
@@ -467,9 +553,15 @@ function renderBuses() {
       marker = L.marker([vehicle.lat, vehicle.lon], { zIndexOffset: 1000 }).addTo(map);
       marker.bindPopup("");
       busMarkers[vehicle.id] = marker;
+    } else {
+      glideMarker(marker, [vehicle.lat, vehicle.lon]);
     }
-    marker.setLatLng([vehicle.lat, vehicle.lon]);
-    marker.setIcon(busIcon(vehicle));
+    // On ne redessine l'icône que si elle change (sinon elle clignote)
+    const iconKey = `${vehicle.routeId}|${vehicle.waiting}`;
+    if (marker.iconKey !== iconKey) {
+      marker.setIcon(busIcon(vehicle));
+      marker.iconKey = iconKey;
+    }
     marker.setPopupContent(busPopup(vehicle));
   }
   for (const id of Object.keys(busMarkers)) {
@@ -764,6 +856,7 @@ function countdown(minutes) {
 }
 
 async function renderTrip() {
+  renderFavoriteStops();
   const aller = trip.direction === "aller";
   const fromId = aller ? HOME_STOP : WORK_STOP;
   const toId = aller ? WORK_STOP : HOME_STOP;
@@ -841,6 +934,58 @@ async function renderTrip() {
   }
 }
 
+// Prochains passages à chaque arrêt favori (3 par arrêt, limités aux lignes favorites
+// si l'arrêt en dessert au moins une)
+const FAV_STOP_SHOWN = 3;
+
+async function renderFavoriteStops() {
+  const container = $("fav-stops");
+  const stops = favorites.stops.map((id) => state.stops.find((s) => s.id === id)).filter(Boolean);
+  if (stops.length === 0) {
+    container.innerHTML = `<p class="empty fav-hint">Touche ☆ dans la fiche d'un arrêt pour le suivre ici.</p>`;
+    return;
+  }
+  const now = new Date();
+  const missing = [...new Set(stops.flatMap((s) => s.lines))].filter((id) => !routeTrips[id]);
+  if (missing.length) preparePredictions(missing).then(() => { if (!$("trip").hidden) renderFavoriteStops(); });
+
+  const cards = await Promise.all(stops.map(async (stop) => {
+    let raw;
+    try {
+      raw = await loadStopDepartures(stop.id);
+    } catch {
+      return `<div class="fav-card"><strong>${stop.name}</strong><p class="empty">Horaires indisponibles</p></div>`;
+    }
+    const favLines = stop.lines.filter((id) => isFavorite("lines", id));
+    const deps = upcomingDepartures(raw, now)
+      .filter((d) => favLines.length === 0 || favLines.includes(d.routeId))
+      .map((d) => resolveDeparture(d, now))
+      .filter(Boolean)
+      .sort((a, b) => a.expected - b.expected)
+      .slice(0, FAV_STOP_SHOWN);
+    const rows = deps.map((d) => {
+      const minutes = Math.round((d.expected - now) / 60000);
+      const relative = minutes <= 0 ? "maintenant" : countdown(minutes);
+      return `<li>${badgeHtml(state.routesById[d.routeId])}
+        <span class="dest">→ ${d.headsign}</span>
+        <span class="time">${timeHtml(d, relative)}</span></li>`;
+    }).join("");
+    return `<div class="fav-card" data-stop="${stop.id}">
+      <div class="fav-card-head"><strong>${stop.name}</strong>
+        <span class="city">${favLines.length ? "lignes favorites" : "toutes lignes"}</span></div>
+      <ul class="departures">${rows || `<li><span class="empty">Aucun passage prévu.</span></li>`}</ul>
+    </div>`;
+  }));
+  container.innerHTML = cards.join("");
+  // Toucher une carte ouvre l'arrêt sur la carte
+  for (const card of container.querySelectorAll(".fav-card[data-stop]")) {
+    card.addEventListener("click", () => {
+      closeTrip();
+      openStop(state.stops.find((s) => s.id === card.dataset.stop));
+    });
+  }
+}
+
 function renderTripSettings() {
   $("set-walk-home").value = trip.settings.walkHome;
   $("set-walk-work").value = trip.settings.walkWork;
@@ -913,9 +1058,10 @@ async function init() {
   state.quayNames = {};
   for (const stop of stops) for (const q of stop.quays) state.quayNames[q.id] = stop.name;
 
-  // Par défaut : toutes les lignes urbaines visibles
-  for (const route of routes) {
-    if (routeCategory(route) === "urbain") setRouteVisible(route.id, true);
+  // Lignes affichées au démarrage : les favorites s'il y en a, sinon toutes les urbaines
+  const favoriteLines = routes.filter((r) => isFavorite("lines", r.id));
+  for (const route of favoriteLines.length ? favoriteLines : routes) {
+    if (favoriteLines.length || routeCategory(route) === "urbain") setRouteVisible(route.id, true);
   }
   renderLineList();
   renderStops();
@@ -931,6 +1077,11 @@ async function init() {
   $("btn-lines").addEventListener("click", () => ($("panel").hidden ? openPanel() : closePanel()));
   $("btn-close-panel").addEventListener("click", closePanel);
   $("btn-close-sheet").addEventListener("click", closeSheet);
+  $("btn-fav-stop").addEventListener("click", () => {
+    if (!state.currentStop) return;
+    toggleFavorite("stops", state.currentStop.id);
+    renderStopStar();
+  });
   $("btn-locate").addEventListener("click", locateUser);
   $("search").addEventListener("input", renderStopSearch);
   $("sort").addEventListener("change", (e) => {

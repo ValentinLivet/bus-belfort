@@ -78,7 +78,11 @@ Projet de quelques jours, usage personnel pour l'instant.
    attribution globale bus <-> voyage. Bus "T" = attend son prochain départ (retard 0).
    Testé le 2026-12-10 vers 14h40 : 37 bus urbains sur 38 reconnus, retards de -1 à +5 min.
    Pas encore vérifié : que l'heure prédite colle à l'heure réelle de passage à l'arrêt.
-6. RESTE : favoris (lignes et arrêts), finitions (bus qui glissent entre 2 positions, etc.)
+6. FAIT : favoris (localStorage, clé "favorites" = {stops, lines}) : étoile dans la fiche arrêt et la
+   liste des lignes, onglet ★ des lignes, arrêts favoris en tête du panneau et dans "Mon trajet"
+   (3 prochains passages, limités aux lignes favorites). Lignes favorites affichées au démarrage.
+   Bus qui glissent en 1,5 s entre deux positions (glideMarker).
+7. RESTE : test terrain de la prédiction ; idée : estimer la position actuelle du bus le long du tracé
 
 ## Conventions
 - À chaque modification de app.js ou style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone)
