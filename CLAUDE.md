@@ -98,3 +98,7 @@ Projet de quelques jours, usage personnel pour l'instant.
 ## Risques connus
 - L'API temps réel Optymo n'est pas officielle : prévoir un mode dégradé (horaires théoriques GTFS seuls).
 - Le GTFS expire (2027-07-11) : relancer build_gtfs.py avec le nouveau fichier.
+
+## Objectif final (pas prioritaire)
+- Rendre l'appli belle, intuitive et « pro », dans l'esprit de Naolib (appli de Nantes).
+- Bus sur la carte : pastille ronde + flèche de direction (déplacement réel, sinon sens du parcours).

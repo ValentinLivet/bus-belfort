@@ -490,6 +490,8 @@ async function fetchRealtime() {
   return ok.flatMap((r) => r.value).filter((v) => !v.time || now - v.time < STALE_AFTER);
 }
 
+// Icône d'un bus : pastille ronde (couleur et numéro de la ligne) + flèche qui tourne autour
+// pour montrer dans quel sens il roule
 function busIcon(vehicle) {
   const route = state.routesById[vehicle.routeId];
   const bg = route ? route.color : "#666";
@@ -497,10 +499,76 @@ function busIcon(vehicle) {
   const label = route ? route.short : vehicle.routeId;
   return L.divIcon({
     className: "",
-    html: `<div class="bus${vehicle.waiting ? " waiting" : ""}" style="background:${bg};color:${fg}">${label}</div>`,
-    iconSize: [30, 24],
-    iconAnchor: [15, 12],
+    html: `<div class="bus-wrap${vehicle.waiting ? " waiting" : ""}">
+        <div class="bus-arrow no-heading" style="--line:${bg}"></div>
+        <div class="bus" style="background:${bg};color:${fg}">${label}</div>
+      </div>`,
+    iconSize: [46, 46],
+    iconAnchor: [23, 23],
+    popupAnchor: [0, -18],
   });
+}
+
+// ---------- Direction des bus ----------
+
+const lastPositions = {}; // id bus -> dernière position différente connue { lat, lon }
+const lastHeadings = {};  // id bus -> dernière direction connue (degrés)
+
+// Cap en degrés (0 = nord, 90 = est) entre deux points en mètres ; null si trop proches
+function headingBetween(ax, ay, bx, by, minDistance = 15) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  if (Math.hypot(dx, dy) < minDistance) return null;
+  return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+}
+
+// Direction d'un bus : 1) son déplacement réel (récent : moins de 2 min),
+// 2) sinon le sens de son parcours théorique, 3) sinon la dernière direction connue.
+// null si on ne sait pas.
+const MOVE_HEADING_TTL = 2 * 60000;
+
+function vehicleHeading(vehicle) {
+  const now = Date.now();
+  const prev = lastPositions[vehicle.id];
+  const last = lastHeadings[vehicle.id];
+  const x = vehicle.lon * LON_M;
+  const y = vehicle.lat * LAT_M;
+
+  const moved = prev ? headingBetween(prev.lon * LON_M, prev.lat * LAT_M, x, y) : null;
+  if (!prev || moved !== null) {
+    // Le bus a vraiment bougé (ou on le voit pour la première fois) : on mémorise sa position
+    lastPositions[vehicle.id] = { lat: vehicle.lat, lon: vehicle.lon };
+  }
+  if (moved !== null) {
+    lastHeadings[vehicle.id] = { heading: moved, fromMove: true, at: now };
+    return moved;
+  }
+  if (last && last.fromMove && now - last.at < MOVE_HEADING_TTL) return last.heading;
+
+  if (vehicle.match) {
+    const times = vehicle.match.trip.times;
+    const i = Math.min(Math.floor(vehicle.match.progress), times.length - 2);
+    const a = vehicle.match.stops[times[i][0]];
+    const b = vehicle.match.stops[times[i + 1][0]];
+    const along = headingBetween(a.x, a.y, b.x, b.y, 1);
+    if (along !== null) {
+      lastHeadings[vehicle.id] = { heading: along, fromMove: false, at: now };
+      return along;
+    }
+  }
+  return last ? last.heading : null;
+}
+
+// Tourne la flèche d'un marqueur, par le plus court chemin (350° -> 10° = +20°, pas -340°)
+function rotateArrow(marker, heading) {
+  const arrow = marker.getElement() && marker.getElement().querySelector(".bus-arrow");
+  if (!arrow) return;
+  arrow.classList.toggle("no-heading", heading === null);
+  if (heading === null) return;
+  const current = marker.rotation ?? heading;
+  const delta = ((heading - current + 540) % 360) - 180;
+  marker.rotation = current + delta;
+  arrow.style.transform = `rotate(${marker.rotation}deg)`;
 }
 
 function busPopup(vehicle) {
@@ -561,7 +629,9 @@ function renderBuses() {
     if (marker.iconKey !== iconKey) {
       marker.setIcon(busIcon(vehicle));
       marker.iconKey = iconKey;
+      marker.rotation = undefined;
     }
+    rotateArrow(marker, vehicleHeading(vehicle));
     marker.setPopupContent(busPopup(vehicle));
   }
   for (const id of Object.keys(busMarkers)) {

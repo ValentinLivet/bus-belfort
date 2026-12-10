@@ -122,12 +122,32 @@ html, body {
 .leave-live .theoretical { color: var(--muted); }
 
 /* ---- Bus en temps réel ---- */
+/* Un bus = un carré invisible de 46 px : pastille ronde au centre, flèche qui tourne autour */
+.bus-wrap {
+  position: relative; width: 46px; height: 46px;
+  display: flex; align-items: center; justify-content: center;
+}
+.bus-wrap.waiting { opacity: 0.55; }
 .bus {
-  width: 30px; height: 24px; border-radius: 7px; border: 2px solid #fff;
+  position: relative; z-index: 1;
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff;
   display: flex; align-items: center; justify-content: center;
   font-weight: 800; font-size: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
-.bus.waiting { opacity: 0.55; }
+/* La flèche occupe tout le carré et tourne autour de son centre (= centre de la pastille).
+   Le triangle est dessiné en haut : rotate(90deg) = le bus va vers l'est. */
+.bus-arrow {
+  position: absolute; inset: 0;
+  transition: transform 0.8s ease;
+  /* contour blanc puis ombre sombre : la flèche reste visible sur tous les fonds de carte */
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+.bus-arrow::before {
+  content: ""; position: absolute; left: 50%; top: -3px; transform: translateX(-50%);
+  border-left: 10px solid transparent; border-right: 10px solid transparent;
+  border-bottom: 14px solid var(--line);
+}
+.bus-arrow.no-heading { display: none; }
 .bus-popup { font-size: 14px; line-height: 1.6; }
 .bus-popup .badge { margin-right: 6px; }
 
