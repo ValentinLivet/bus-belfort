@@ -66,13 +66,19 @@ Projet de quelques jours, usage personnel pour l'instant.
 
 ## Ordre de développement
 1. FAIT : GTFS -> JSON + carte (lignes, arrêts, position) + horaires théoriques par arrêt
-2. FAIT : bus en temps réel sur la carte (rafraîchi toutes les 15 s, en pause quand l'appli est cachée)
+2. FAIT : bus en temps réel sur la carte (rafraîchi toutes les 10 s, requête coupée après 8 s,
+   en pause quand l'appli est cachée). Le serveur Optymo se met à jour toutes les ~10 s.
 3. FAIT : mise en ligne sur GitHub Pages + PWA installable (docs/manifest.webmanifest, docs/sw.js,
    icônes générées par scripts/make_icons.py). Hors ligne : carte des lignes, arrêts, horaires et trajet
    marchent ; pas le fond de carte OSM ni le temps réel (jamais mis en cache).
 4. FAIT : écran "Mon trajet" (aller/retour Multiplexe <-> Sévenans UTBM), heure limite de départ,
    réglages marche/marge dans localStorage (clé "tripSettings"). S'ouvre au lancement.
-5. Favoris, annoncé vs prédit, finitions
+5. FAIT : annoncé vs prédit. Chaque bus est relié à un voyage GTFS (data/trips/<ligne>.json) :
+   projection sur le parcours (segments entre arrêts), retard = heure observée - heure théorique,
+   attribution globale bus <-> voyage. Bus "T" = attend son prochain départ (retard 0).
+   Testé le 2026-12-10 vers 14h40 : 37 bus urbains sur 38 reconnus, retards de -1 à +5 min.
+   Pas encore vérifié : que l'heure prédite colle à l'heure réelle de passage à l'arrêt.
+6. RESTE : favoris (lignes et arrêts), finitions (bus qui glissent entre 2 positions, etc.)
 
 ## Conventions
 - À chaque modification de app.js ou style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone)

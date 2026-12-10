@@ -195,6 +195,9 @@ async function openStop(stop) {
     state.currentDepartures = upcomingDepartures(rawDepartures, new Date());
     renderFilters();
     renderDepartures();
+    // Puis on charge les voyages détaillés des lignes pour ajouter les prédictions temps réel
+    await preparePredictions(stop.lines);
+    if (state.currentStop === stop) renderDepartures();
   } catch (err) {
     $("departures").innerHTML = `<li><span class="empty">Impossible de charger les horaires.</span></li>`;
     console.error(err);
@@ -223,7 +226,8 @@ function upcomingDepartures(raw, now) {
     for (const [seconds, routeId, headsign, serviceId, quayId, tripId] of raw) {
       if (!serviceRunsOn(serviceId, serviceDay)) continue;
       const time = new Date(serviceDay.getTime() + seconds * 1000);
-      if (time < now - 60 * 1000) continue; // déjà passé (on garde 1 min de tolérance)
+      // On garde 30 min de passages "passés" : un bus en retard peut ne pas être encore là
+      if (time < now - 30 * 60 * 1000) continue;
       // day : décalage du jour de service, pour distinguer le même voyage d'un jour à l'autre
       result.push({ time, routeId, headsign, quayId, tripId, day: offset });
     }
@@ -252,24 +256,46 @@ function renderFilters() {
   }
 }
 
+// Heure attendue d'un passage, temps réel compris ; null si le bus est déjà passé
+function resolveDeparture(dep, now) {
+  const prediction = predictionFor(dep);
+  if (prediction && prediction.passed) return null;
+  const expected = prediction ? prediction.time : dep.time;
+  if (expected < now - 60000) return null;
+  return { ...dep, prediction, expected };
+}
+
+// Texte de l'heure : prédite en couleur + annoncée en petit, ou théorique seule
+function timeHtml(dep, relative) {
+  if (!dep.prediction) {
+    return `<strong>${formatTime(dep.time)}</strong><small>${relative}</small>`;
+  }
+  const cls = delayClass(dep.prediction.delay);
+  return `<strong class="live ${cls}">${formatTime(dep.expected)}</strong>
+    <small>${relative} · annoncé ${formatTime(dep.time)} (${delayText(dep.prediction.delay)})</small>`;
+}
+
 function renderDepartures() {
   const now = new Date();
   const list = $("departures");
-  const filtered = state.currentDepartures.filter(
-    (d) => !state.lineFilter || d.routeId === state.lineFilter);
+  const filtered = state.currentDepartures
+    .filter((d) => !state.lineFilter || d.routeId === state.lineFilter)
+    .map((d) => resolveDeparture(d, now))
+    .filter(Boolean)
+    .sort((a, b) => a.expected - b.expected);
   list.innerHTML = "";
   if (filtered.length === 0) {
     list.innerHTML = `<li><span class="empty">Aucun passage prévu d'ici demain.</span></li>`;
   }
   for (const dep of filtered.slice(0, state.shownCount)) {
-    const minutes = Math.round((dep.time - now) / 60000);
+    const minutes = Math.round((dep.expected - now) / 60000);
     let relative = minutes <= 0 ? "maintenant" : `dans ${minutes} min`;
-    if (minutes >= 60) relative = dep.time.getDate() === now.getDate() ? "" : "demain";
+    if (minutes >= 60) relative = dep.expected.getDate() === now.getDate() ? "" : "demain";
     const li = document.createElement("li");
     li.innerHTML = `
       ${badgeHtml(state.routesById[dep.routeId])}
       <span class="dest">→ ${dep.headsign}</span>
-      <span class="time"><strong>${formatTime(dep.time)}</strong><small>${relative}</small></span>`;
+      <span class="time">${timeHtml(dep, relative)}</span>`;
     list.appendChild(li);
   }
   $("btn-more").hidden = filtered.length <= state.shownCount;
@@ -346,7 +372,9 @@ const REALTIME_FEEDS = [
   { name: "urb", url: "https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_urb.php" },
   { name: "sub", url: "https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_sub.php" },
 ];
-const REALTIME_INTERVAL = 15000;        // rafraîchissement toutes les 15 s
+// Le serveur Optymo se met à jour toutes les ~10 s (mesuré) : inutile d'interroger plus souvent
+const REALTIME_INTERVAL = 10000;
+const REALTIME_TIMEOUT = 8000;          // une requête bloquée est abandonnée au bout de 8 s
 const STALE_AFTER = 10 * 60 * 1000;     // une position de plus de 10 min est ignorée
 
 const busMarkers = {};                  // id véhicule -> marqueur Leaflet
@@ -386,7 +414,10 @@ function parseFeed(feed, data) {
 async function fetchRealtime() {
   const results = await Promise.allSettled(
     REALTIME_FEEDS.map(async (feed) => {
-      const response = await fetch(feed.url, { cache: "no-store" });
+      // AbortSignal.timeout : coupe la requête si l'API met trop longtemps à répondre
+      const response = await fetch(feed.url, {
+        cache: "no-store", signal: AbortSignal.timeout(REALTIME_TIMEOUT),
+      });
       if (!response.ok) throw new Error(`${feed.name} : ${response.status}`);
       return parseFeed(feed, await response.json());
     }),
@@ -418,6 +449,9 @@ function busPopup(vehicle) {
       ${route ? badgeHtml(route) : `<span class="badge" style="background:#666;color:#fff">${vehicle.routeId}</span>`}
       <strong>→ ${vehicle.destination}</strong><br>
       ${vehicle.waiting ? "<em>Probablement en attente (terminus ou régulation)</em><br>" : ""}
+      ${vehicle.match ? `<span class="delay ${delayClass(vehicle.match.delay)}">${
+        Math.round(vehicle.match.delay / 60) === 0 ? "À l'heure" : `${delayText(vehicle.match.delay)} par rapport à l'horaire`
+      }</span><br>` : ""}
       <small>Bus n°${vehicle.vehicle} · position ${age}</small>
     </div>`;
 }
@@ -446,16 +480,31 @@ function renderBuses() {
   }
 }
 
+let lastRealtimeOk = 0;
+
 async function refreshRealtime() {
   try {
     lastVehicles = await fetchRealtime();
-    renderBuses();
+    lastRealtimeOk = Date.now();
     setStatus(`Temps réel · ${lastVehicles.length} bus · ${formatTime(new Date())}`);
   } catch (err) {
-    // Mode dégradé : on garde la carte et les horaires théoriques
+    // Mode dégradé : on garde la carte et les horaires théoriques.
+    // Un échec isolé est ignoré ; après 1 min sans réponse, on oublie les positions.
     console.warn(err);
-    setStatus("Temps réel indisponible");
+    if (Date.now() - lastRealtimeOk > 60000) {
+      lastVehicles = [];
+      setStatus("Temps réel indisponible");
+    }
   }
+  updatePredictions();
+  renderBuses();
+  refreshOpenScreens();
+}
+
+// Met à jour la fiche arrêt et l'écran trajet s'ils sont ouverts
+function refreshOpenScreens() {
+  if (state.currentStop && state.currentDepartures.length) renderDepartures();
+  if (!$("trip").hidden) renderTrip();
 }
 
 // On n'interroge l'API que quand l'appli est à l'écran (économise batterie et données)
@@ -474,6 +523,161 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopRealtime();
   else startRealtime();
 });
+
+// ---------- Prédiction : "annoncé vs prédit" ----------
+// L'API ne dit pas quel horaire fait chaque bus. On le devine :
+//  1. on prend les voyages théoriques de sa ligne qui roulent en ce moment, vers sa destination ;
+//  2. on place le bus sur le parcours de chaque voyage (entre deux arrêts) ;
+//  3. on compare l'heure réelle à l'heure théorique à cet endroit = retard ;
+//  4. on garde le voyage le plus cohérent (bus proche du parcours, retard le plus faible).
+// Heure prédite à un arrêt suivant = heure annoncée + retard.
+
+const LAT_M = 111320;                                   // mètres par degré de latitude
+const LON_M = 111320 * Math.cos((47.64 * Math.PI) / 180); // mètres par degré de longitude à Belfort
+const POSITION_LAG = 25000;      // les positions de l'API ont ~20-30 s de retard
+const MATCH_MAX_DISTANCE = 400;  // m : au-delà, le bus n'est pas sur ce parcours
+const MAX_EARLY = -5 * 60;       // s : avance maximale plausible
+const MAX_LATE = 30 * 60;        // s : retard maximal plausible
+
+const routeTrips = {};           // id ligne -> Promise des voyages préparés (chargement en cours ou fini)
+const loadedRoutes = {};         // id ligne -> voyages préparés, une fois chargés
+const predictions = new Map();   // "tripId|jour" -> { delay, progress, trip, stops, vehicle }
+
+function ensureRouteTrips(routeId) {
+  if (!routeTrips[routeId]) {
+    routeTrips[routeId] = loadJson(`data/trips/${routeId}.json`)
+      .then((data) => {
+        const stops = data.stops.map(([id, lat, lon]) => ({
+          id, x: lon * LON_M, y: lat * LAT_M, name: state.quayNames[id] || "",
+        }));
+        const trips = data.trips.map(([tripId, serviceId, headsign, times]) => ({
+          tripId, serviceId, headsign, times,
+        }));
+        loadedRoutes[routeId] = { routeId, stops, trips };
+        return loadedRoutes[routeId];
+      })
+      .catch((err) => {
+        delete routeTrips[routeId]; // on réessaiera plus tard
+        throw err;
+      });
+  }
+  return routeTrips[routeId];
+}
+
+// Le voyage va-t-il vers la destination affichée par le bus ? ("Valdoie Mairie" ~ "Valdoie")
+function destinationMatches(trip, stops, destination) {
+  const d = normalize(destination || "");
+  const h = normalize(trip.headsign);
+  const last = normalize(stops[trip.times[trip.times.length - 1][0]].name);
+  return d !== "" && (d.includes(h) || h.includes(d) || d === last);
+}
+
+// Moment réel où la position a été relevée
+function observedAt(vehicle, now) {
+  if (vehicle.time && now - vehicle.time > 2 * 60000) return new Date(vehicle.time.getTime() + 30000);
+  return new Date(now - POSITION_LAG);
+}
+
+// Cherche les voyages théoriques compatibles avec un bus : le meilleur placement pour chaque
+// voyage, du plus cohérent au moins cohérent (score = |retard| en s + distance / 5)
+function matchVehicle(vehicle, route, now) {
+  const px = vehicle.lon * LON_M;
+  const py = vehicle.lat * LAT_M;
+  const seen = observedAt(vehicle, now);
+  let candidates = route.trips.filter((t) => destinationMatches(t, route.stops, vehicle.destination));
+  if (candidates.length === 0) candidates = route.trips; // destination inconnue : on essaie tout
+  const found = [];
+
+  for (const day of [-1, 0]) { // hier (bus après minuit) et aujourd'hui
+    const serviceDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day);
+    const seenSec = (seen - serviceDay) / 1000;
+    for (const trip of candidates) {
+      const times = trip.times;
+      if (seenSec < times[0][1] - 30 * 60 || seenSec > times[times.length - 1][1] + 30 * 60) continue;
+      if (!serviceRunsOn(trip.serviceId, serviceDay)) continue;
+      let best = null;
+      for (let i = 0; i < times.length - 1; i++) {
+        // Projection du bus sur le segment entre l'arrêt i et l'arrêt i+1
+        const a = route.stops[times[i][0]];
+        const b = route.stops[times[i + 1][0]];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy;
+        const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len2));
+        const dist = Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+        if (dist > MATCH_MAX_DISTANCE) continue;
+        const scheduled = times[i][1] + t * (times[i + 1][1] - times[i][1]);
+        const rawDelay = seenSec - scheduled;
+        if (vehicle.waiting) {
+          // Bus "T" (à l'arrêt au terminus) : il attend son PROCHAIN départ.
+          // On n'accepte que le début d'un voyage qui part dans les 30 min (ou vient de partir).
+          if (i !== 0 || t > 0.15 || rawDelay < -30 * 60 || rawDelay > 3 * 60) continue;
+        } else if (rawDelay < MAX_EARLY || rawDelay > MAX_LATE) continue;
+        const score = Math.abs(rawDelay) + dist / 5;
+        if (!best || score < best.score) {
+          // Bus en attente au départ du voyage, avant l'heure : il partira à l'heure
+          const delay = i === 0 && t < 0.15 && rawDelay < 0 ? 0 : rawDelay;
+          best = { trip, day, progress: i + t, delay, score, stops: route.stops };
+        }
+      }
+      if (best) found.push(best);
+    }
+  }
+  return found.sort((a, b) => a.score - b.score);
+}
+
+// Recalcule toutes les prédictions à partir des dernières positions
+function updatePredictions() {
+  const now = new Date();
+  // Toutes les paires (bus, voyage possible), de la plus cohérente à la moins cohérente
+  const pairs = [];
+  for (const vehicle of lastVehicles) {
+    vehicle.match = null;
+    const route = loadedRoutes[vehicle.routeId];
+    if (!route) continue; // horaires de cette ligne pas encore chargés
+    for (const m of matchVehicle(vehicle, route, now)) pairs.push({ vehicle, m });
+  }
+  pairs.sort((a, b) => a.m.score - b.m.score);
+  // Attribution : chaque bus reçoit un seul voyage, chaque voyage un seul bus.
+  // Si le meilleur voyage d'un bus est déjà pris, il reçoit son meilleur voyage encore libre.
+  predictions.clear();
+  for (const { vehicle, m } of pairs) {
+    const key = `${m.trip.tripId}|${m.day}`;
+    if (vehicle.match || predictions.has(key)) continue;
+    vehicle.match = m;
+    predictions.set(key, { ...m, vehicle: vehicle.vehicle });
+  }
+}
+
+// Prédiction pour un passage { tripId, day, quayId, time } ; null si aucun bus suivi
+function predictionFor(dep) {
+  const p = predictions.get(`${dep.tripId}|${dep.day}`);
+  if (!p) return null;
+  const index = p.trip.times.findIndex(([stopIndex]) => p.stops[stopIndex].id === dep.quayId);
+  if (index === -1) return null;
+  if (index < p.progress - 0.1) return { passed: true, delay: p.delay, time: dep.time };
+  return { passed: false, delay: p.delay, time: new Date(dep.time.getTime() + p.delay * 1000) };
+}
+
+// "+3 min", "à l'heure", "-1 min"
+function delayText(seconds) {
+  const minutes = Math.round(seconds / 60);
+  if (minutes === 0) return "à l'heure";
+  return minutes > 0 ? `+${minutes} min` : `${minutes} min`;
+}
+
+function delayClass(seconds) {
+  const minutes = Math.round(seconds / 60);
+  if (minutes >= 2) return "late";
+  if (minutes <= -1) return "early";
+  return "ontime";
+}
+
+// Charge les horaires détaillés des lignes demandées puis recalcule
+async function preparePredictions(routeIds) {
+  await Promise.allSettled([...new Set(routeIds)].map(ensureRouteTrips));
+  updatePredictions();
+}
 
 // ---------- Écran "Mon trajet" (Maison <-> UTBM) ----------
 
@@ -513,19 +717,40 @@ async function loadStopDepartures(stopId) {
 }
 
 // Trouve les bus qui passent à l'arrêt de départ PUIS à l'arrêt d'arrivée (même voyage),
-// quelle que soit la ligne. Renvoie [{ departure, arrival, routeId, headsign }]
+// quelle que soit la ligne, en tenant compte du temps réel quand le bus est suivi.
+// Renvoie [{ departure, arrival, scheduled, delay, routeId, headsign }] trié par départ attendu
 async function findTrips(fromId, toId, now) {
   const [fromRaw, toRaw] = await Promise.all([loadStopDepartures(fromId), loadStopDepartures(toId)]);
   const arrivals = new Map();
-  for (const d of upcomingDepartures(toRaw, now)) arrivals.set(`${d.tripId}|${d.day}`, d.time);
+  for (const d of upcomingDepartures(toRaw, now)) arrivals.set(`${d.tripId}|${d.day}`, d);
   const trips = [];
   for (const d of upcomingDepartures(fromRaw, now)) {
     const arrival = arrivals.get(`${d.tripId}|${d.day}`);
-    if (arrival && arrival > d.time) {
-      trips.push({ departure: d.time, arrival, routeId: d.routeId, headsign: d.headsign });
-    }
+    if (!arrival || arrival.time <= d.time) continue;
+    const dep = resolveDeparture(d, now); // null si le bus est déjà passé
+    if (!dep) continue;
+    const delay = dep.prediction ? dep.prediction.delay : null;
+    trips.push({
+      departure: dep.expected,
+      scheduled: d.time,
+      arrival: new Date(arrival.time.getTime() + (delay || 0) * 1000),
+      delay,
+      routeId: d.routeId,
+      headsign: d.headsign,
+    });
   }
+  trips.sort((a, b) => a.departure - b.departure);
+  // Charge en arrière-plan les horaires détaillés des lignes concernées (pour les prédictions)
+  const missing = [...new Set(trips.map((t) => t.routeId))].filter((id) => !routeTrips[id]);
+  if (missing.length) preparePredictions(missing).then(() => { if (!$("trip").hidden) renderTrip(); });
   return trips;
+}
+
+// "annoncé 14:37 · +3 min" ou "horaire théorique"
+function tripDelayHtml(t) {
+  if (t.delay === null) return `<span class="theoretical">horaire théorique</span>`;
+  return `<span class="delay ${delayClass(t.delay)}">temps réel · ${delayText(t.delay)}</span>`
+    + (Math.round(t.delay / 60) !== 0 ? ` · annoncé ${formatTime(t.scheduled)}` : "");
 }
 
 function minutesBetween(later, earlier) {
@@ -592,6 +817,7 @@ async function renderTrip() {
         · arrivée <strong>${formatTime(next.arrival)}</strong>
         (${minutesBetween(next.arrival, next.departure)} min)
       </div>
+      <div class="leave-live">${tripDelayHtml(next)}</div>
     </div>`;
 
   // Bus suivants, plus le précédent s'il passe encore (attrapable en courant)
@@ -605,8 +831,10 @@ async function renderTrip() {
     li.innerHTML = `
       ${badgeHtml(state.routesById[t.routeId])}
       <span class="trip-times">
-        <strong>${formatTime(t.departure)}</strong> → ${formatTime(t.arrival)}
-        <small>${late ? "trop tard sauf en courant" : `partir avant ${formatTime(t.leave)}`}</small>
+        <strong class="${t.delay === null ? "" : `live ${delayClass(t.delay)}`}">${formatTime(t.departure)}</strong>
+        → ${formatTime(t.arrival)}
+        <small>${late ? "trop tard sauf en courant" : `partir avant ${formatTime(t.leave)}`}
+          · ${tripDelayHtml(t)}</small>
       </span>
       <span class="trip-in">${countdown(minutesBetween(t.departure, now))}</span>`;
     list.appendChild(li);
@@ -681,6 +909,9 @@ async function init() {
   state.routesById = Object.fromEntries(routes.map((r) => [r.id, r]));
   state.stops = stops;
   state.calendar = calendar;
+  // Nom de l'arrêt de chaque quai (sert à reconnaître la destination d'un bus)
+  state.quayNames = {};
+  for (const stop of stops) for (const q of stop.quays) state.quayNames[q.id] = stop.name;
 
   // Par défaut : toutes les lignes urbaines visibles
   for (const route of routes) {
@@ -733,7 +964,7 @@ async function init() {
   // Rafraîchit les "dans X min" toutes les 30 s
   setInterval(() => {
     if (state.currentStop) {
-      state.currentDepartures = state.currentDepartures.filter((d) => d.time > Date.now() - 60000);
+      state.currentDepartures = state.currentDepartures.filter((d) => d.time > Date.now() - 30 * 60000);
       renderDepartures();
     }
   }, 30000);

@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -82,7 +82,7 @@
       <label>Marge de sécurité
         <span><input id="set-margin" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
     </details>
-    <p class="hint">Horaires théoriques (GTFS). Données : Optymo via transport.data.gouv.fr (ODbL).</p>
+    <p class="hint">◉ : heure corrigée avec la position réelle du bus. Données : Optymo via transport.data.gouv.fr (ODbL).</p>
   </section>
 
   <!-- Fiche d'un arrêt (s'ouvre en bas de l'écran) -->
@@ -95,13 +95,13 @@
       <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer">✕</button>
     </div>
     <div id="sheet-filters" class="chips"></div>
-    <p class="hint">Horaires théoriques (GTFS)</p>
+    <p class="hint">◉ en couleur : heure prédite (temps réel) · sinon horaire théorique</p>
     <ul id="departures" class="departures"></ul>
     <button id="btn-more" class="more" hidden>Voir plus</button>
   </section>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

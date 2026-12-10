@@ -46,7 +46,8 @@ self.addEventListener("fetch", (event) => {
   // Page principale : réseau d'abord (pour avoir les mises à jour), cache si hors ligne
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      // cache: "no-cache" : on redemande toujours au serveur si la page a changé
+      fetch(request, { cache: "no-cache" })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put("index.html", copy));

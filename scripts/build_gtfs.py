@@ -197,10 +197,33 @@ def main():
             "days": [0] * 7, "start": "", "end": "", "add": [], "remove": []})
         service["add" if cd["exception_type"] == "1" else "remove"].append(cd["date"])
 
+    # --- Voyages par ligne (pour relier un bus temps réel à son horaire) ---
+    # Pour chaque ligne : la liste des quais utilisés (avec coordonnées) et chaque voyage
+    # sous la forme [trip_id, service_id, destination, [[index du quai, secondes], ...]]
+    stops_by_id = {s["stop_id"]: s for s in stops}
+    route_trips = {}
+    for trip_id, sts in stop_times_by_trip.items():
+        trip = trips_by_id[trip_id]
+        data = route_trips.setdefault(trip["route_id"], {"stops": [], "index": {}, "trips": []})
+        times = []
+        for st in sts:  # déjà triés par stop_sequence plus haut
+            if st["stop_id"] not in data["index"]:
+                data["index"][st["stop_id"]] = len(data["stops"])
+                s = stops_by_id[st["stop_id"]]
+                data["stops"].append([st["stop_id"], round(float(s["stop_lat"]), 5),
+                                      round(float(s["stop_lon"]), 5)])
+            times.append([data["index"][st["stop_id"]], time_to_seconds(st["departure_time"])])
+        data["trips"].append([trip_id, trip["service_id"], trip["trip_headsign"], times])
+
     # --- Écriture des fichiers ---
     if OUT_DIR.exists():
         shutil.rmtree(OUT_DIR)
     (OUT_DIR / "departures").mkdir(parents=True)
+    (OUT_DIR / "trips").mkdir()
+    for route_id, data in route_trips.items():
+        with open(OUT_DIR / "trips" / f"{route_id}.json", "w", encoding="utf-8") as f:
+            json.dump({"stops": data["stops"], "trips": data["trips"]}, f,
+                      ensure_ascii=False, separators=(",", ":"))
 
     def write(path, data):
         with open(path, "w", encoding="utf-8") as f:

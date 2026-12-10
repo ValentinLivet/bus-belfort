@@ -93,6 +93,19 @@ html, body {
 .trip-settings input { width: 56px; font-size: 16px; padding: 4px 6px; text-align: center; }
 .empty { color: var(--muted); }
 
+/* ---- Annoncé vs prédit ---- */
+/* Couleurs du retard : vert à l'heure, orange en retard, bleu en avance */
+.live.ontime, .delay.ontime { color: #1e8e3e; }
+.live.late, .delay.late { color: #d35400; }
+.live.early, .delay.early { color: #1a73e8; }
+.live::before { content: "◉ "; font-size: 0.7em; vertical-align: middle; }
+.theoretical { color: var(--muted); }
+.leave-live { margin-top: 8px; font-size: 13px; }
+.leave-live span {
+  display: inline-block; background: #fff; border-radius: 10px; padding: 2px 8px;
+}
+.leave-live .theoretical { color: var(--muted); }
+
 /* ---- Bus en temps réel ---- */
 .bus {
   width: 30px; height: 24px; border-radius: 7px; border: 2px solid #fff;
