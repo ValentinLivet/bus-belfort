@@ -399,7 +399,7 @@ function closeSheet() {
 const THEME_BAR_COLORS = { light: "#2E4A62", dark: "#1B2836" }; // barre d'état du téléphone
 
 function themePreference() {
-  return localStorage.getItem("theme") || "auto";
+  return localStorage.getItem("theme") || "light"; // clair par défaut
 }
 
 function applyTheme() {

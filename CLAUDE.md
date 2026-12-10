@@ -119,7 +119,7 @@ Projet de quelques jours, usage personnel pour l'instant.
   scripts/make_icons.py, qui génère icon-192/512 (coins arrondis), icon-maskable-512, apple-touch-icon et logo.svg
   (favicon + encart en haut de l'onglet Réglages). Le dépôt et le cache du service worker gardent le nom bus-belfort.
 - Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris, Réglages. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
-- Thème : réglage localStorage "theme" = auto | light | dark, appliqué par l'attribut data-theme de <html>
+- Thème : réglage localStorage "theme" = auto | light | dark (light par défaut), appliqué par l'attribut data-theme de <html>
   (petit script dans le <head> pour éviter un flash, puis applyTheme() dans app.js qui change aussi le style de carte).
   Dans style.css, le sombre s'écrit [data-theme="dark"] … (jamais @media prefers-color-scheme).
 - Onglet Réglages : thème, temps de marche et marge du trajet, bouton Installer, validité du GTFS, sources/licences.
