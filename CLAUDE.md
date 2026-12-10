@@ -113,7 +113,11 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Style « B » coloré : bandeau ardoise en haut des écrans, contenu sur cartes blanches arrondies.
 - Couleurs : ardoise #2E4A62 (principale) + sable #E8C77A (accent : compte à rebours, onglet actif).
   Mode sombre automatique (prefers-color-scheme) ; tout passe par les variables CSS de style.css.
-- Nom provisoire « Bus Belfort » (Lion / Belbus / Prochain envisagés, à décider plus tard).
+- Nom : « Pile Poil » (slogan « Le bus, pile à l'heure »). Dans le texte, les deux P en sable (#C99A3A en clair).
+- Logo : un P sans barre du bas dont la boucle est une horloge à midi pile (jambage et anneau sable #E8C77A
+  sur fond ardoise #2E4A62, aiguilles blanche et sable, repères 12/3/6 h). Géométrie de référence dans
+  scripts/make_icons.py, qui génère icon-192/512 (coins arrondis), icon-maskable-512, apple-touch-icon et logo.svg
+  (favicon + encart en haut de l'onglet Réglages). Le dépôt et le cache du service worker gardent le nom bus-belfort.
 - Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris, Réglages. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
 - Thème : réglage localStorage "theme" = auto | light | dark, appliqué par l'attribut data-theme de <html>
   (petit script dans le <head> pour éviter un flash, puis applyTheme() dans app.js qui change aussi le style de carte).
