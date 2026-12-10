@@ -11,10 +11,10 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "icons"
 
-BG = (31, 59, 87)        # bleu foncé de l'appli
+BG = (46, 74, 98)        # ardoise (couleur principale de l'appli)
 WHITE = (255, 255, 255)
 YELLOW = (244, 197, 66)  # phares
-BLUE = (96, 164, 223)    # couleur de la ligne 3
+BLUE = (232, 199, 122)   # sable (couleur d'accent)
 
 # Formes en coordonnées 0..1 (le centre de l'image est 0.5, 0.5), dessinées dans l'ordre.
 # Tout tient dans le cercle central de rayon 0.4 : Android peut découper l'icône en rond.

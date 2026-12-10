@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f3b57">
+  <!-- Couleur de la barre du téléphone : ardoise en clair, presque noir en sombre -->
+  <meta name="theme-color" content="#2E4A62" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141A21" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <title>Bus Belfort</title>
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -13,108 +16,145 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
-  <header class="topbar">
-    <h1>Bus Belfort</h1>
-    <button id="btn-install" class="install-btn" hidden>Installer</button>
-    <span id="status" class="status"></span>
-  </header>
+  <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+      <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9l3 8h-1M15 9l-1-3h-2.5"/></symbol>
+      <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></symbol>
+    </defs>
+  </svg>
 
+  <!-- ===== Onglet Carte (toujours présent en fond) ===== -->
   <div id="map"></div>
 
-  <!-- Interrupteurs des couches libre-service (en haut de la carte) -->
-  <div class="map-chips">
-    <button id="chip-bikes" class="map-chip">🚲 Vélos</button>
-    <button id="chip-cars" class="map-chip">🚗 Autopartage</button>
+  <div class="map-top">
+    <button id="map-search" class="map-search">
+      <svg class="ico"><use href="#i-search"/></svg><span>Chercher un arrêt ou une ligne</span>
+    </button>
+    <div class="map-chips">
+      <button id="chip-bikes" class="map-chip"><svg class="ico"><use href="#i-bike"/></svg>Vélos</button>
+      <button id="chip-cars" class="map-chip"><svg class="ico"><use href="#i-car"/></svg>Autopartage</button>
+    </div>
+    <span id="status" class="status"></span>
   </div>
 
-  <!-- Boutons flottants sur la carte -->
-  <div class="fab-group">
-    <button id="btn-trip" class="fab" aria-label="Mon trajet">⌂</button>
-    <button id="btn-lines" class="fab" aria-label="Lignes et arrêts">☰</button>
-    <button id="btn-locate" class="fab" aria-label="Ma position">◎</button>
-  </div>
+  <button id="btn-locate" class="fab" aria-label="Ma position"><svg class="ico"><use href="#i-locate"/></svg></button>
 
-  <!-- Panneau latéral : recherche d'arrêt + liste des lignes -->
-  <aside id="panel" class="panel" hidden>
-    <div class="panel-head">
-      <input id="search" type="search" placeholder="Chercher un arrêt ou une ligne…" autocomplete="off">
-      <button id="btn-close-panel" class="icon-btn" aria-label="Fermer">✕</button>
-    </div>
-    <ul id="stop-results" class="stop-results"></ul>
-    <div class="panel-tools">
-      <div class="tabs" id="category-tabs">
-        <button data-cat="favoris" aria-label="Lignes favorites">★</button>
-        <button data-cat="urbain" class="active">Urbain</button>
-        <button data-cat="suburbain">Suburbain</button>
-        <button data-cat="scolaire">Scolaire</button>
-      </div>
-      <label class="sort">Tri
-        <select id="sort">
-          <option value="number">Numéro</option>
-          <option value="name">Nom</option>
-        </select>
-      </label>
-    </div>
-    <div class="panel-actions">
-      <button id="btn-show-all">Tout afficher</button>
-      <button id="btn-hide-all">Tout masquer</button>
-    </div>
-    <ul id="line-list" class="line-list"></ul>
-  </aside>
-
-  <!-- Écran "Mon trajet" : Maison <-> UTBM avec l'heure limite de départ -->
-  <section id="trip" class="trip" hidden>
-    <div class="trip-head">
-      <div class="tabs" id="trip-direction">
-        <button data-dir="aller">Aller (UTBM)</button>
-        <button data-dir="retour">Retour (maison)</button>
-      </div>
-      <button id="btn-close-trip" class="icon-btn" aria-label="Fermer">✕</button>
-    </div>
-    <h2 id="trip-route" class="trip-route"></h2>
-    <div id="trip-main"></div>
-    <h3 class="trip-subtitle">Bus suivants</h3>
-    <ul id="trip-list" class="trip-list"></ul>
-    <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
-
-    <h3 class="trip-subtitle">★ Mes arrêts favoris</h3>
-    <div id="fav-stops"></div>
-
-    <details class="trip-settings">
-      <summary>Réglages</summary>
-      <label>Marche maison → Multiplexe
-        <span><input id="set-walk-home" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
-      <label>Marche UTBM → Sévenans UTBM
-        <span><input id="set-walk-work" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
-      <label>Marge de sécurité
-        <span><input id="set-margin" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
-    </details>
-    <p class="hint">◉ : heure corrigée avec la position réelle du bus. Données : Optymo via transport.data.gouv.fr (ODbL).</p>
-  </section>
-
-  <!-- Fiche d'un arrêt (s'ouvre en bas de l'écran) -->
+  <!-- Fiche d'un arrêt (s'ouvre en bas de la carte) -->
   <section id="sheet" class="sheet" hidden>
+    <div class="sheet-grip" aria-hidden="true"></div>
     <div class="sheet-head">
       <div>
         <h2 id="sheet-title"></h2>
         <div id="sheet-lines" class="badges"></div>
       </div>
       <div class="sheet-actions">
-        <button id="btn-fav-stop" class="icon-btn star" aria-label="Ajouter aux favoris">☆</button>
-        <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer">✕</button>
+        <button id="btn-fav-stop" class="icon-btn star" aria-label="Ajouter aux favoris"></button>
+        <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
       </div>
     </div>
     <div id="sheet-filters" class="chips"></div>
-    <p class="hint">◉ en couleur : heure prédite (temps réel) · sinon horaire théorique</p>
+    <p class="hint"><span class="live ontime"></span>heure corrigée avec la position du bus · sinon horaire théorique</p>
     <ul id="departures" class="departures"></ul>
     <button id="btn-more" class="more" hidden>Voir plus</button>
   </section>
 
+  <!-- ===== Onglet Trajet : Maison <-> UTBM avec l'heure limite de départ ===== -->
+  <section id="view-trip" class="view" hidden>
+    <div class="hero">
+      <div class="hero-top">
+        <span id="trip-route" class="hero-route"></span>
+        <button id="btn-install" class="hero-btn" hidden><svg class="ico"><use href="#i-download"/></svg>Installer</button>
+        <button id="btn-swap" class="hero-btn round" aria-label="Inverser le sens"><svg class="ico"><use href="#i-swap"/></svg></button>
+      </div>
+      <div id="trip-main"></div>
+    </div>
+    <div class="view-body overlap">
+      <h3 class="section-title">Bus suivants</h3>
+      <ul id="trip-list" class="card-list trip-list"></ul>
+      <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
+
+      <details class="card trip-settings">
+        <summary><svg class="ico"><use href="#i-sliders"/></svg>Réglages du trajet</summary>
+        <label>Marche maison → Multiplexe
+          <span><input id="set-walk-home" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
+        <label>Marche UTBM → Sévenans UTBM
+          <span><input id="set-walk-work" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
+        <label>Marge de sécurité
+          <span><input id="set-margin" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
+      </details>
+      <p class="hint"><span class="live ontime"></span>heure corrigée avec la position réelle du bus.
+        Données : Optymo via transport.data.gouv.fr (ODbL) · carte © OpenStreetMap.</p>
+    </div>
+  </section>
+
+  <!-- ===== Onglet Arrêts : recherche + liste des lignes ===== -->
+  <section id="view-stops" class="view" hidden>
+    <div class="hero compact">
+      <h2 class="hero-title">Arrêts et lignes</h2>
+      <div class="search-box">
+        <svg class="ico"><use href="#i-search"/></svg>
+        <input id="search" type="search" placeholder="Multiplexe, Gare, 3…" autocomplete="off">
+      </div>
+    </div>
+    <div class="view-body">
+      <ul id="stop-results" class="card-list stop-results"></ul>
+      <h3 class="section-title">Lignes affichées sur la carte</h3>
+      <div class="panel-tools">
+        <div class="tabs" id="category-tabs">
+          <button data-cat="favoris" aria-label="Lignes favorites"><svg class="ico"><use href="#i-star"/></svg></button>
+          <button data-cat="urbain" class="active">Urbain</button>
+          <button data-cat="suburbain">Suburbain</button>
+          <button data-cat="scolaire">Scolaire</button>
+        </div>
+        <select id="sort" aria-label="Trier les lignes">
+          <option value="number">N°</option>
+          <option value="name">Nom</option>
+        </select>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-show-all">Tout afficher</button>
+        <button id="btn-hide-all">Tout masquer</button>
+      </div>
+      <ul id="line-list" class="card-list line-list"></ul>
+    </div>
+  </section>
+
+  <!-- ===== Onglet Favoris ===== -->
+  <section id="view-favs" class="view" hidden>
+    <div class="hero compact">
+      <h2 class="hero-title">Favoris</h2>
+    </div>
+    <div class="view-body">
+      <h3 class="section-title">Arrêts</h3>
+      <div id="fav-stops"></div>
+      <h3 class="section-title">Lignes</h3>
+      <ul id="fav-lines" class="card-list line-list"></ul>
+    </div>
+  </section>
+
+  <!-- ===== Barre d'onglets ===== -->
+  <nav class="tabbar">
+    <button data-view="trip"><svg class="ico"><use href="#i-route"/></svg>Trajet</button>
+    <button data-view="map"><svg class="ico"><use href="#i-map"/></svg>Carte</button>
+    <button data-view="stops"><svg class="ico"><use href="#i-search"/></svg>Arrêts</button>
+    <button data-view="favs"><svg class="ico"><use href="#i-star"/></svg>Favoris</button>
+  </nav>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

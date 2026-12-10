@@ -109,6 +109,13 @@ Projet de quelques jours, usage personnel pour l'instant.
 - L'API temps réel Optymo n'est pas officielle : prévoir un mode dégradé (horaires théoriques GTFS seuls).
 - Le GTFS expire (2027-07-11) : relancer build_gtfs.py avec le nouveau fichier.
 
-## Objectif final (pas prioritaire)
-- Rendre l'appli belle, intuitive et « pro », dans l'esprit de Naolib (appli de Nantes).
+## Design (refonte en cours, choix validés par l'utilisateur le 2026-12-10)
+- Style « B » coloré : bandeau ardoise en haut des écrans, contenu sur cartes blanches arrondies.
+- Couleurs : ardoise #2E4A62 (principale) + sable #E8C77A (accent : compte à rebours, onglet actif).
+  Mode sombre automatique (prefers-color-scheme) ; tout passe par les variables CSS de style.css.
+- Nom provisoire « Bus Belfort » (Lion / Belbus / Prochain envisagés, à décider plus tard).
+- Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
+- Icônes : SVG maison dans index.html (<symbol id="i-…">), pas d'émoji. Police du système (aucun téléchargement).
+- Pas d'imitation de la charte Optymo ou Naolib (identité propre).
+- Reste : fiche arrêt glissable, finitions des autres écrans selon les retours sur téléphone.
 - Bus sur la carte : pastille ronde + flèche de direction (déplacement réel, sinon sens du parcours).

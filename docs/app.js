@@ -22,12 +22,13 @@ const state = {
   currentDepartures: [],  // passages calculés pour cet arrêt
   lineFilter: null,       // filtre de ligne dans la fiche arrêt
   shownCount: DEPARTURES_PAGE,
+  view: "map",            // onglet affiché : "map", "trip", "stops" ou "favs"
 };
 
 // ---------- Carte ----------
 
+// Pas de boutons +/- : sur téléphone on zoome avec deux doigts
 const map = L.map("map", { zoomControl: false }).setView(BELFORT, 13);
-L.control.zoom({ position: "topleft" }).addTo(map);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution:
@@ -119,11 +120,12 @@ function toggleFavorite(kind, id) {
   if (index >= 0) list.splice(index, 1);
   else list.push(id);
   saveFavorites();
-  if (!$("trip").hidden) renderFavoriteStops();
+  if (state.view === "favs") renderFavorites();
 }
 
-function starHtml(on) {
-  return on ? "★" : "☆";
+// Icône étoile (pleine si "on" grâce à la classe .on sur le bouton parent)
+function starHtml() {
+  return `<svg class="ico"><use href="#i-star"/></svg>`;
 }
 
 // ---------- Lignes ----------
@@ -144,7 +146,7 @@ function renderLineList() {
   list.innerHTML = "";
   const routes = sortedRoutes();
   if (routes.length === 0 && state.category === "favoris") {
-    list.innerHTML = `<li class="empty">Touche ☆ à côté d'une ligne pour l'ajouter à tes favoris.</li>`;
+    list.innerHTML = `<li class="empty">Touche l'étoile à côté d'une ligne pour l'ajouter à tes favoris.</li>`;
   }
   for (const route of routes) {
     const fav = isFavorite("lines", route.id);
@@ -218,11 +220,11 @@ function renderStopSearch() {
       .slice(0, 8);
   for (const stop of matches) {
     const li = document.createElement("li");
-    const star = isFavorite("stops", stop.id) ? "★ " : "";
+    const star = isFavorite("stops", stop.id) ? `${starHtml()} ` : "";
     li.innerHTML = `<div>${star}${stop.name} <span class="city">· ${stop.city}</span></div>
       <div class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</div>`;
     li.addEventListener("click", () => {
-      closePanel();
+      showView("map");
       openStop(stop);
     });
     results.appendChild(li);
@@ -233,7 +235,7 @@ function renderStopSearch() {
 
 function renderStopStar() {
   const fav = state.currentStop && isFavorite("stops", state.currentStop.id);
-  $("btn-fav-stop").textContent = starHtml(fav);
+  $("btn-fav-stop").innerHTML = starHtml();
   $("btn-fav-stop").classList.toggle("on", fav);
   $("btn-fav-stop").setAttribute("aria-label", fav ? "Retirer des favoris" : "Ajouter aux favoris");
 }
@@ -369,17 +371,20 @@ function closeSheet() {
   selectedMarker = null;
 }
 
-// ---------- Panneau ----------
+// ---------- Onglets (barre du bas) ----------
+// La carte reste toujours en fond ; les autres onglets sont des écrans posés par-dessus.
 
-function openPanel() {
-  $("panel").hidden = false;
-  $("btn-lines").classList.add("active");
-  renderStopSearch(); // affiche les arrêts favoris tant qu'on n'a rien tapé
-}
+const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs" };
 
-function closePanel() {
-  $("panel").hidden = true;
-  $("btn-lines").classList.remove("active");
+function showView(name) {
+  state.view = name;
+  for (const [key, id] of Object.entries(VIEWS)) $(id).hidden = key !== name;
+  document.querySelectorAll(".tabbar button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === name));
+  if (name === "trip") renderTrip();
+  if (name === "stops") renderStopSearch(); // affiche les arrêts favoris tant qu'on n'a rien tapé
+  if (name === "favs") renderFavorites();
+  if (name === "map") map.invalidateSize();
 }
 
 // ---------- Position de l'utilisateur ----------
@@ -389,9 +394,10 @@ let userCircle = null;
 let watchId = null;
 let centerOnNextFix = false;
 
-function locateUser() {
+// silent = true au lancement : pas de message d'erreur si la position est refusée
+function locateUser(silent = false) {
   if (!("geolocation" in navigator)) {
-    alert("La géolocalisation n'est pas disponible sur cet appareil.");
+    if (!silent) alert("La géolocalisation n'est pas disponible sur cet appareil.");
     return;
   }
   centerOnNextFix = true;
@@ -419,7 +425,7 @@ function locateUser() {
     (err) => {
       $("btn-locate").classList.remove("active");
       watchId = null;
-      alert("Position indisponible : " + err.message);
+      if (!silent) alert("Position indisponible : " + err.message);
     },
     { enableHighAccuracy: true, maximumAge: 10000 },
   );
@@ -500,7 +506,7 @@ function busIcon(vehicle) {
   return L.divIcon({
     className: "",
     html: `<div class="bus-wrap${vehicle.waiting ? " waiting" : ""}">
-        <div class="bus-arrow no-heading" style="--line:${bg}"></div>
+        <div class="bus-arrow no-heading" style="--line-color:${bg}"></div>
         <div class="bus" style="background:${bg};color:${fg}">${label}</div>
       </div>`,
     iconSize: [46, 46],
@@ -666,7 +672,8 @@ async function refreshRealtime() {
 // Met à jour la fiche arrêt et l'écran trajet s'ils sont ouverts
 function refreshOpenScreens() {
   if (state.currentStop && state.currentDepartures.length) renderDepartures();
-  if (!$("trip").hidden) renderTrip();
+  if (state.view === "trip") renderTrip();
+  if (state.view === "favs") renderFavoriteStops();
 }
 
 // On n'interroge l'API que quand l'appli est à l'écran (économise batterie et données)
@@ -1114,7 +1121,7 @@ async function findTrips(fromId, toId, now) {
   trips.sort((a, b) => a.departure - b.departure);
   // Charge en arrière-plan les horaires détaillés des lignes concernées (pour les prédictions)
   const missing = [...new Set(trips.map((t) => t.routeId))].filter((id) => !routeTrips[id]);
-  if (missing.length) preparePredictions(missing).then(() => { if (!$("trip").hidden) renderTrip(); });
+  if (missing.length) preparePredictions(missing).then(() => { if (state.view === "trip") renderTrip(); });
   return trips;
 }
 
@@ -1136,7 +1143,6 @@ function countdown(minutes) {
 }
 
 async function renderTrip() {
-  renderFavoriteStops();
   const aller = trip.direction === "aller";
   const fromId = aller ? HOME_STOP : WORK_STOP;
   const toId = aller ? WORK_STOP : HOME_STOP;
@@ -1146,8 +1152,6 @@ async function renderTrip() {
   const toName = state.stops.find((s) => s.id === toId).name;
 
   $("trip-route").textContent = `${fromName} → ${toName}`;
-  document.querySelectorAll("#trip-direction button").forEach((b) =>
-    b.classList.toggle("active", b.dataset.dir === trip.direction));
 
   const now = new Date();
   let trips;
@@ -1155,7 +1159,7 @@ async function renderTrip() {
     trips = await findTrips(fromId, toId, now);
   } catch (err) {
     console.error(err);
-    $("trip-main").innerHTML = `<p class="empty">Impossible de charger les horaires.</p>`;
+    $("trip-main").innerHTML = `<p class="leave leave-label">Impossible de charger les horaires.</p>`;
     return;
   }
 
@@ -1169,7 +1173,7 @@ async function renderTrip() {
   const next = catchable[0];
 
   if (!next) {
-    $("trip-main").innerHTML = `<p class="empty">Aucun bus prévu d'ici demain.</p>`;
+    $("trip-main").innerHTML = `<p class="leave leave-label">Aucun bus prévu d'ici demain.</p>`;
     $("trip-list").innerHTML = "";
     return;
   }
@@ -1177,10 +1181,10 @@ async function renderTrip() {
   const leaveIn = minutesBetween(next.leave, now);
   const urgent = leaveIn <= 2;
   $("trip-main").innerHTML = `
-    <div class="leave-card${urgent ? " urgent" : ""}">
+    <div class="leave${urgent ? " urgent" : ""}">
       <div class="leave-label">Pars ${leaveFrom} avant</div>
       <div class="leave-time">${formatTime(next.leave)}</div>
-      <div class="leave-countdown">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</div>
+      <span class="leave-chip">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</span>
       <div class="leave-bus">
         ${badgeHtml(state.routesById[next.routeId])}
         <span>→ ${next.headsign}</span>
@@ -1222,12 +1226,12 @@ async function renderFavoriteStops() {
   const container = $("fav-stops");
   const stops = favorites.stops.map((id) => state.stops.find((s) => s.id === id)).filter(Boolean);
   if (stops.length === 0) {
-    container.innerHTML = `<p class="empty fav-hint">Touche ☆ dans la fiche d'un arrêt pour le suivre ici.</p>`;
+    container.innerHTML = `<p class="empty fav-hint">Touche l’étoile dans la fiche d’un arrêt pour le suivre ici.</p>`;
     return;
   }
   const now = new Date();
   const missing = [...new Set(stops.flatMap((s) => s.lines))].filter((id) => !routeTrips[id]);
-  if (missing.length) preparePredictions(missing).then(() => { if (!$("trip").hidden) renderFavoriteStops(); });
+  if (missing.length) preparePredictions(missing).then(() => { if (state.view === "favs") renderFavoriteStops(); });
 
   const cards = await Promise.all(stops.map(async (stop) => {
     let raw;
@@ -1260,10 +1264,47 @@ async function renderFavoriteStops() {
   // Toucher une carte ouvre l'arrêt sur la carte
   for (const card of container.querySelectorAll(".fav-card[data-stop]")) {
     card.addEventListener("click", () => {
-      closeTrip();
+      showView("map");
       openStop(state.stops.find((s) => s.id === card.dataset.stop));
     });
   }
+}
+
+// Lignes favorites : toucher une ligne l'affiche sur la carte et cadre son tracé
+function renderFavoriteLines() {
+  const list = $("fav-lines");
+  const routes = state.routes.filter((r) => isFavorite("lines", r.id))
+    .sort((a, b) => a.short.localeCompare(b.short, "fr", { numeric: true }));
+  if (routes.length === 0) {
+    list.innerHTML = `<li class="empty">Touche l'étoile d'une ligne dans l'onglet Arrêts pour la suivre ici.</li>`;
+    return;
+  }
+  list.innerHTML = "";
+  for (const route of routes) {
+    const li = document.createElement("li");
+    li.innerHTML = `
+      <div class="line-row">${badgeHtml(route)}<span class="line-name">${route.long}</span></div>
+      <button class="icon-btn star on" aria-label="Retirer des favoris">${starHtml()}</button>`;
+    li.querySelector(".line-row").addEventListener("click", () => {
+      setRouteVisible(route.id, true);
+      renderStops();
+      renderBuses();
+      renderLineList();
+      showView("map");
+      closeSheet();
+      map.fitBounds(state.routeLayers[route.id].getBounds(), { padding: [30, 30] });
+    });
+    li.querySelector(".star").addEventListener("click", () => {
+      toggleFavorite("lines", route.id);
+      renderLineList();
+    });
+    list.appendChild(li);
+  }
+}
+
+function renderFavorites() {
+  renderFavoriteStops();
+  renderFavoriteLines();
 }
 
 function renderTripSettings() {
@@ -1272,27 +1313,13 @@ function renderTripSettings() {
   $("set-margin").value = trip.settings.margin;
 }
 
-function openTrip() {
-  $("trip").hidden = false;
-  $("btn-trip").classList.add("active");
-  renderTrip();
-}
-
-function closeTrip() {
-  $("trip").hidden = true;
-  $("btn-trip").classList.remove("active");
-}
-
 function setupTrip() {
   renderTripSettings();
-  $("btn-trip").addEventListener("click", () => ($("trip").hidden ? openTrip() : closeTrip()));
-  $("btn-close-trip").addEventListener("click", closeTrip);
-  for (const button of document.querySelectorAll("#trip-direction button")) {
-    button.addEventListener("click", () => {
-      trip.direction = button.dataset.dir;
-      renderTrip();
-    });
-  }
+  // Bouton ⇄ : inverse le sens (aller vers l'UTBM / retour à la maison)
+  $("btn-swap").addEventListener("click", () => {
+    trip.direction = trip.direction === "aller" ? "retour" : "aller";
+    renderTrip();
+  });
   for (const [inputId, key] of [["set-walk-home", "walkHome"], ["set-walk-work", "walkWork"],
     ["set-margin", "margin"]]) {
     $(inputId).addEventListener("change", (e) => {
@@ -1304,14 +1331,12 @@ function setupTrip() {
     });
   }
   $("btn-trip-map").addEventListener("click", () => {
-    closeTrip();
+    showView("map");
     const stop = state.stops.find((s) => s.id === (trip.direction === "aller" ? HOME_STOP : WORK_STOP));
     openStop(stop);
   });
   // Met à jour le compte à rebours toutes les 30 s
-  setInterval(() => { if (!$("trip").hidden) renderTrip(); }, 30000);
-  // C'est l'usage principal : l'écran s'ouvre au lancement de l'appli
-  openTrip();
+  setInterval(() => { if (state.view === "trip") renderTrip(); }, 30000);
 }
 
 // ---------- Démarrage ----------
@@ -1354,16 +1379,26 @@ async function init() {
   setupSharing();
   setupTrip();
 
+  // Barre d'onglets + barre de recherche de la carte (ouvre l'onglet Arrêts)
+  for (const button of document.querySelectorAll(".tabbar button")) {
+    button.addEventListener("click", () => showView(button.dataset.view));
+  }
+  $("map-search").addEventListener("click", () => {
+    showView("stops");
+    $("search").focus();
+  });
+  // L'appli s'ouvre sur la carte, centrée sur l'utilisateur
+  showView("map");
+  locateUser(true);
+
   // Événements
-  $("btn-lines").addEventListener("click", () => ($("panel").hidden ? openPanel() : closePanel()));
-  $("btn-close-panel").addEventListener("click", closePanel);
   $("btn-close-sheet").addEventListener("click", closeSheet);
   $("btn-fav-stop").addEventListener("click", () => {
     if (!state.currentStop) return;
     toggleFavorite("stops", state.currentStop.id);
     renderStopStar();
   });
-  $("btn-locate").addEventListener("click", locateUser);
+  $("btn-locate").addEventListener("click", () => locateUser());
   $("search").addEventListener("input", renderStopSearch);
   $("sort").addEventListener("change", (e) => {
     state.sort = e.target.value;

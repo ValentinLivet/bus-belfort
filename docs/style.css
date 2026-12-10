@@ -1,107 +1,343 @@
-/* Mise en page "mobile d'abord" : la carte occupe tout l'écran, le reste flotte par-dessus */
+/* Bus Belfort — thème "ardoise et sable", clair + sombre automatique.
+   Toutes les couleurs passent par des variables : le mode sombre ne fait que les redéfinir. */
 :root {
-  --bg: #ffffff;
-  --fg: #1c2430;
-  --muted: #6b7684;
-  --line: #e3e7ec;
-  --accent: #1f3b57;
-  --shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  --brand: #2E4A62;        /* ardoise : en-têtes, éléments actifs */
+  --brand-ink: #ffffff;    /* texte sur l'ardoise */
+  --sand: #E8C77A;         /* sable : compte à rebours, accents */
+  --sand-ink: #4A3505;     /* texte sur le sable */
+  --page: #F3F5F8;         /* fond des écrans */
+  --card: #ffffff;         /* fond des cartes et listes */
+  --fg: #1A2430;
+  --muted: #667282;
+  --line: #E3E7EC;
+  --active: #2E4A62;       /* onglet actif */
+  --chip: #ffffff;
+  --ok: #1E7A3A; --late: #C25A00; --early: #1A66C9;
+  --danger-bg: #F6D3CD; --danger-ink: #7A1E12;
+  --shadow: 0 2px 10px rgba(16, 24, 40, 0.16);
+  --tabbar: calc(60px + env(safe-area-inset-bottom));
+  --radius: 14px;
+  color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: #1B2836;
+    --brand-ink: #E6EBF1;
+    --sand: #E8C77A;
+    --sand-ink: #3A2C0C;
+    --page: #0F1318;
+    --card: #1A1F26;
+    --fg: #E6EBF1;
+    --muted: #8D97A5;
+    --line: #2A313B;
+    --active: #E8C77A;
+    --chip: #1A1F26;
+    --ok: #6DD08E; --late: #FFA15C; --early: #82B8FF;
+    --danger-bg: #5A1F18; --danger-ink: #FFD6CF;
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
-  margin: 0;
-  height: 100%;
+  margin: 0; height: 100%;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--fg);
-  background: var(--bg);
+  color: var(--fg); background: var(--page);
 }
+button { font: inherit; color: inherit; }
 
-.topbar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-  height: 48px; padding: 0 16px;
-  padding-top: env(safe-area-inset-top);
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--accent); color: #fff;
+/* Icônes SVG : prennent la couleur du texte autour */
+.ico {
+  width: 20px; height: 20px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-.topbar h1 { font-size: 18px; margin: 0; }
-.status { font-size: 12px; opacity: 0.85; margin-left: auto; }
-.topbar h1 { margin-right: 10px; }
-.install-btn {
-  border: 1px solid #fff; background: transparent; color: #fff; border-radius: 14px;
-  padding: 4px 10px; font-size: 13px; cursor: pointer;
-}
-.install-btn[hidden] { display: none; }
+.on .ico, .ico.filled { fill: currentColor; }
 
-#map { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; }
+/* ===================== Carte ===================== */
+#map { position: fixed; top: 0; left: 0; right: 0; bottom: var(--tabbar); background: var(--page); }
 
-.fab-group {
-  position: fixed; right: 16px; bottom: 32px; z-index: 900;
-  display: flex; flex-direction: column; gap: 12px;
+/* Carte sombre : on inverse les couleurs des tuiles OpenStreetMap (les tracés restent en couleur) */
+@media (prefers-color-scheme: dark) {
+  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
+  .leaflet-container { background: #0F1318; }
+  .leaflet-control-attribution { background: rgba(26, 31, 38, 0.8) !important; color: var(--muted); }
+  .leaflet-control-attribution a { color: #9FC0DC; }
 }
-.fab {
-  width: 52px; height: 52px; border-radius: 50%; border: none;
-  background: #fff; color: var(--accent); font-size: 24px;
-  box-shadow: var(--shadow); cursor: pointer;
-}
-.fab.active { background: var(--accent); color: #fff; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--fg); }
+.leaflet-tooltip { background: var(--card); color: var(--fg); border-color: var(--line); }
 
-.icon-btn {
-  border: none; background: none; font-size: 20px; padding: 8px; cursor: pointer; color: var(--muted);
+.map-top {
+  position: fixed; z-index: 900; left: 12px; right: 12px;
+  top: calc(10px + env(safe-area-inset-top));
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
-
-/* ---- Écran "Mon trajet" ---- */
-.trip {
-  position: fixed; top: 48px; left: 0; right: 0; bottom: 0; z-index: 1200;
-  background: #f3f5f8; overflow-y: auto; overflow-x: hidden;
-  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+.map-top > * { pointer-events: auto; }
+.map-search {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  border: none; background: var(--card); color: var(--muted); border-radius: 24px;
+  padding: 12px 16px; font-size: 15px; box-shadow: var(--shadow); cursor: pointer; text-align: left;
 }
-.trip[hidden] { display: none; }
-@media (min-width: 700px) {
-  .trip { left: auto; width: 420px; box-shadow: var(--shadow); }
-}
-.trip-head { display: flex; justify-content: space-between; align-items: center; }
-.trip-route { font-size: 17px; margin: 14px 0 10px; }
-.leave-card {
-  background: var(--accent); color: #fff; border-radius: 16px; padding: 18px; text-align: center;
-}
-.leave-card.urgent { background: #c0392b; }
-.leave-label { font-size: 15px; opacity: 0.9; }
-.leave-time { font-size: 52px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.leave-countdown { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
-.leave-bus { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 15px; }
-.leave-bus .badge { border: 1px solid rgba(255, 255, 255, 0.7); }
-.leave-detail { font-size: 14px; margin-top: 8px; opacity: 0.95; }
-.trip-subtitle { font-size: 14px; color: var(--muted); margin: 18px 0 4px; font-weight: 600; }
-.trip-list { list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 12px; }
-.trip-list li {
-  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
-  padding: 10px 12px; border-bottom: 1px solid var(--line);
-}
-.trip-list li:last-child { border-bottom: none; }
-.trip-list li.late { opacity: 0.5; }
-.trip-times { font-variant-numeric: tabular-nums; }
-.trip-times small { display: block; color: var(--muted); font-size: 12px; }
-.trip-in { font-size: 13px; color: var(--muted); }
-.trip-settings { margin-top: 16px; background: #fff; border-radius: 12px; padding: 10px 12px; }
-.trip-settings summary { cursor: pointer; font-weight: 600; }
-.trip-settings label {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  padding: 8px 0; font-size: 14px; border-top: 1px solid var(--line); margin-top: 8px;
-}
-.trip-settings input { width: 56px; font-size: 16px; padding: 4px 6px; text-align: center; }
-.empty { color: var(--muted); }
-
-/* ---- Vélos et autopartage ---- */
-.map-chips {
-  position: fixed; top: 60px; right: 12px; z-index: 900; display: flex; gap: 8px;
-}
+.map-search .ico { color: var(--fg); }
+.map-chips { display: flex; gap: 8px; }
 .map-chip {
-  border: none; background: #fff; color: var(--fg); border-radius: 18px; padding: 7px 12px;
+  display: flex; align-items: center; gap: 6px;
+  border: none; background: var(--chip); color: var(--fg); border-radius: 18px; padding: 7px 12px;
   font-size: 13px; font-weight: 600; box-shadow: var(--shadow); cursor: pointer;
 }
-.map-chip.active { background: var(--accent); color: #fff; }
+.map-chip .ico { width: 16px; height: 16px; }
+.map-chip.active { background: var(--brand); color: var(--brand-ink); }
+@media (prefers-color-scheme: dark) { .map-chip.active { background: var(--sand); color: var(--sand-ink); } }
+.status {
+  align-self: flex-start; font-size: 12px; color: var(--muted);
+  background: var(--card); border-radius: 10px; padding: 3px 8px; box-shadow: var(--shadow);
+}
+.status:empty { display: none; }
+
+.fab {
+  position: fixed; z-index: 900; right: 14px; bottom: calc(var(--tabbar) + 28px);
+  width: 50px; height: 50px; border-radius: 50%; border: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); color: var(--fg); box-shadow: var(--shadow); cursor: pointer;
+}
+.fab .ico { width: 24px; height: 24px; }
+.fab.active { color: #2a7de1; }
+
+/* ===================== Barre d'onglets ===================== */
+.tabbar {
+  position: fixed; z-index: 2000; left: 0; right: 0; bottom: 0; height: var(--tabbar);
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex; background: var(--card); border-top: 1px solid var(--line);
+}
+.tabbar button {
+  flex: 1; border: none; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 11px; font-weight: 600; color: var(--muted);
+}
+.tabbar .ico { width: 24px; height: 24px; padding: 2px 14px; box-sizing: content-box; border-radius: 14px; }
+.tabbar button.active { color: var(--active); }
+/* Pastille sable derrière l'icône de l'onglet actif */
+.tabbar button.active .ico { background: color-mix(in srgb, var(--sand) 45%, transparent); }
+
+/* ===================== Écrans (Trajet, Arrêts, Favoris) ===================== */
+.view {
+  position: fixed; z-index: 1500; top: 0; left: 0; right: 0; bottom: var(--tabbar);
+  background: var(--page); overflow-y: auto; overflow-x: hidden;
+}
+.view[hidden], .sheet[hidden] { display: none; }
+@media (min-width: 700px) {
+  .view { left: auto; width: 440px; box-shadow: var(--shadow); }
+}
+
+/* Bandeau coloré en haut (style "B") */
+.hero {
+  background: var(--brand); color: var(--brand-ink);
+  padding: calc(14px + env(safe-area-inset-top)) 18px 34px;
+}
+.hero.compact { padding-bottom: 18px; }
+.hero-title { margin: 4px 0 12px; font-size: 22px; }
+.hero-top { display: flex; align-items: center; gap: 8px; }
+.hero-route { flex: 1; font-size: 15px; font-weight: 600; opacity: 0.92; }
+.hero-btn {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.1); color: var(--brand-ink);
+  border-radius: 18px; padding: 6px 12px; font-size: 13px; font-weight: 600;
+}
+.hero-btn[hidden] { display: none; }
+.hero-btn.round { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; }
+.hero-btn .ico { width: 18px; height: 18px; }
+
+.search-box {
+  display: flex; align-items: center; gap: 10px; background: var(--card); color: var(--muted);
+  border-radius: 24px; padding: 0 14px;
+}
+.search-box input {
+  flex: 1; border: none; outline: none; background: none; color: var(--fg);
+  font-size: 16px; padding: 12px 0; min-width: 0;
+}
+
+.view-body { padding: 14px 16px 28px; }
+.view-body.overlap {
+  margin-top: -18px; position: relative; background: var(--page); border-radius: 20px 20px 0 0;
+}
+.section-title {
+  font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.04em; margin: 18px 4px 8px;
+}
+.view-body > .section-title:first-child { margin-top: 4px; }
+.card, .card-list { background: var(--card); border-radius: var(--radius); }
+.card-list { list-style: none; margin: 0; padding: 0 14px; }
+.card-list:empty { display: none; }
+.card-list > li { border-bottom: 1px solid var(--line); }
+.card-list > li:last-child { border-bottom: none; }
+.empty { color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; margin: 12px 4px; line-height: 1.5; }
+
+/* ---- Bloc "Pars avant" ---- */
+.leave { padding-top: 16px; }
+.leave-label { font-size: 14px; opacity: 0.85; }
+.leave-time { font-size: 56px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.leave-chip {
+  display: inline-block; margin-top: 8px; background: var(--sand); color: var(--sand-ink);
+  border-radius: 14px; padding: 4px 12px; font-size: 15px; font-weight: 700;
+}
+.leave.urgent .leave-chip { background: var(--danger-bg); color: var(--danger-ink); }
+.leave-bus {
+  display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 15px; font-weight: 600;
+}
+.leave-bus .badge { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7); }
+.leave-detail { font-size: 14px; margin-top: 6px; opacity: 0.9; }
+.leave-live { margin-top: 10px; font-size: 13px; }
+.leave-live span { display: inline-block; background: var(--card); border-radius: 10px; padding: 2px 8px; }
+.leave-live .theoretical { color: var(--muted); }
+
+/* ---- Liste des bus suivants ---- */
+.trip-list li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 12px 0;
+}
+.trip-list li.late { opacity: 0.5; }
+.trip-times { font-variant-numeric: tabular-nums; }
+.trip-times strong { font-size: 16px; }
+.trip-times small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.trip-in { font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; }
+.trip-settings { margin-top: 16px; padding: 4px 14px; }
+.trip-settings summary {
+  cursor: pointer; font-weight: 600; padding: 10px 0; display: flex; align-items: center; gap: 8px;
+}
+.trip-settings label {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 0; font-size: 14px; border-top: 1px solid var(--line);
+}
+.trip-settings input {
+  width: 56px; font-size: 16px; padding: 4px 6px; text-align: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--fg);
+}
+
+.more {
+  width: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg); border-radius: 12px; cursor: pointer; font-weight: 600;
+}
+
+/* ---- Arrêts et lignes ---- */
+.stop-results li { padding: 12px 0; cursor: pointer; }
+.stop-results .city { color: var(--muted); font-size: 13px; }
+.stop-results .ico { width: 14px; height: 14px; color: #E0A800; fill: currentColor; vertical-align: -2px; }
+.panel-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button, .chips button {
+  display: flex; align-items: center; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+  border-radius: 16px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.tabs .ico { width: 16px; height: 16px; }
+.tabs button.active, .chips button.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+@media (prefers-color-scheme: dark) {
+  .tabs button.active, .chips button.active { background: var(--sand); color: var(--sand-ink); border-color: var(--sand); }
+}
+#sort {
+  font-size: 13px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg);
+}
+.panel-actions { display: flex; gap: 8px; margin-bottom: 10px; }
+.panel-actions button {
+  flex: 1; padding: 8px; font-size: 13px; border: 1px solid var(--line);
+  background: var(--card); border-radius: 10px; cursor: pointer;
+}
+.line-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.line-list li.empty { display: block; padding: 14px 0; font-size: 14px; }
+.line-list label, .line-list .line-row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.line-list input { width: 20px; height: 20px; accent-color: var(--brand); flex: none; }
+.line-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+
+.icon-btn {
+  border: none; background: none; padding: 8px; cursor: pointer; color: var(--muted);
+  display: flex; align-items: center; justify-content: center;
+}
+.icon-btn .ico { width: 22px; height: 22px; }
+.star.on { color: #E0A800; }
+
+/* Pastille de ligne (numéro sur fond couleur de la ligne) */
+.badge {
+  display: inline-block; min-width: 30px; padding: 3px 6px; border-radius: 7px;
+  font-weight: 700; font-size: 13px; text-align: center; flex: none;
+}
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+/* ---- Favoris ---- */
+.fav-card { background: var(--card); border-radius: var(--radius); padding: 12px 14px 4px; margin-bottom: 10px; cursor: pointer; }
+.fav-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fav-card-head .city { color: var(--muted); font-size: 12px; }
+.fav-card .departures li:last-child { border-bottom: none; }
+.fav-card .departures .time { max-width: 52vw; }
+.fav-hint { font-size: 14px; margin: 4px; }
+
+/* ---- Annoncé vs prédit ---- */
+.live.ontime, .delay.ontime { color: var(--ok); }
+.live.late, .delay.late { color: var(--late); }
+.live.early, .delay.early { color: var(--early); }
+/* Petit point plein devant une heure "temps réel" */
+.live::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; margin-right: 5px; vertical-align: 2px;
+}
+.theoretical { color: var(--muted); }
+
+/* ===================== Fiche arrêt ===================== */
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: var(--tabbar); z-index: 1050;
+  height: 55vh; overflow-y: auto;
+  background: var(--card); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
+  padding: 6px 16px 16px;
+}
+@media (min-width: 700px) {
+  .sheet { left: auto; right: 16px; bottom: calc(var(--tabbar) + 16px); width: 400px; height: auto; max-height: 70vh; border-radius: 20px; }
+}
+.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 8px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.sheet h2 { margin: 0; font-size: 20px; }
+.sheet-actions { display: flex; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.chips button { padding: 4px 10px; }
+
+.departures { list-style: none; margin: 0; padding: 0; }
+.departures li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.departures .dest { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.departures .time { text-align: right; font-variant-numeric: tabular-nums; max-width: 62vw; }
+@media (min-width: 700px) { .departures .time { max-width: 240px; } }
+.departures .time strong { display: block; font-size: 16px; }
+.departures .time small { color: var(--muted); font-size: 12px; }
+.departures .empty { display: block; color: var(--muted); padding: 12px 0; }
+
+/* ===================== Bus, vélos et autopartage sur la carte ===================== */
+/* Un bus = un carré invisible de 46 px : pastille ronde au centre, flèche qui tourne autour */
+.bus-wrap { position: relative; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; }
+.bus-wrap.waiting { opacity: 0.55; }
+.bus {
+  position: relative; z-index: 1;
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+/* La flèche tourne autour du centre de la pastille. rotate(90deg) = le bus va vers l'est. */
+.bus-arrow {
+  position: absolute; inset: 0; transition: transform 0.8s ease;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+.bus-arrow::before {
+  content: ""; position: absolute; left: 50%; top: -3px; transform: translateX(-50%);
+  border-left: 10px solid transparent; border-right: 10px solid transparent;
+  border-bottom: 14px solid var(--line-color);
+}
+.bus-arrow.no-heading { display: none; }
+.bus-popup, .share-popup { font-size: 14px; line-height: 1.6; }
+.bus-popup .badge { margin-right: 6px; }
+.share-popup svg { vertical-align: -2px; }
+
 .share-pin {
   width: 44px; height: 24px; border-radius: 12px; border: 2px solid #fff;
   display: flex; align-items: center; justify-content: center; gap: 3px;
@@ -114,150 +350,4 @@ html, body {
 .share-dot {
   width: 12px; height: 12px; border-radius: 3px; background: #8a94a0; border: 2px solid #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-}
-.share-popup { font-size: 14px; line-height: 1.6; }
-.share-popup svg { vertical-align: -2px; }
-
-/* ---- Favoris ---- */
-.star { font-size: 22px; color: var(--muted); }
-.star.on { color: #f2a900; }
-.sheet-actions { display: flex; align-items: center; }
-.line-list li .star { padding: 4px 6px; }
-.line-list li.empty { color: var(--muted); font-size: 14px; display: block; }
-.fav-card {
-  background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; cursor: pointer;
-}
-.fav-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.fav-card-head .city { color: var(--muted); font-size: 12px; }
-.fav-card .departures li:last-child { border-bottom: none; }
-.fav-card .departures .time { max-width: 52vw; }
-.fav-hint { font-size: 14px; margin: 4px 0; }
-
-/* ---- Annoncé vs prédit ---- */
-/* Couleurs du retard : vert à l'heure, orange en retard, bleu en avance */
-.live.ontime, .delay.ontime { color: #1e8e3e; }
-.live.late, .delay.late { color: #d35400; }
-.live.early, .delay.early { color: #1a73e8; }
-.live::before { content: "◉ "; font-size: 0.7em; vertical-align: middle; }
-.theoretical { color: var(--muted); }
-.leave-live { margin-top: 8px; font-size: 13px; }
-.leave-live span {
-  display: inline-block; background: #fff; border-radius: 10px; padding: 2px 8px;
-}
-.leave-live .theoretical { color: var(--muted); }
-
-/* ---- Bus en temps réel ---- */
-/* Un bus = un carré invisible de 46 px : pastille ronde au centre, flèche qui tourne autour */
-.bus-wrap {
-  position: relative; width: 46px; height: 46px;
-  display: flex; align-items: center; justify-content: center;
-}
-.bus-wrap.waiting { opacity: 0.55; }
-.bus {
-  position: relative; z-index: 1;
-  width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-}
-/* La flèche occupe tout le carré et tourne autour de son centre (= centre de la pastille).
-   Le triangle est dessiné en haut : rotate(90deg) = le bus va vers l'est. */
-.bus-arrow {
-  position: absolute; inset: 0;
-  transition: transform 0.8s ease;
-  /* contour blanc puis ombre sombre : la flèche reste visible sur tous les fonds de carte */
-  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
-}
-.bus-arrow::before {
-  content: ""; position: absolute; left: 50%; top: -3px; transform: translateX(-50%);
-  border-left: 10px solid transparent; border-right: 10px solid transparent;
-  border-bottom: 14px solid var(--line);
-}
-.bus-arrow.no-heading { display: none; }
-.bus-popup { font-size: 14px; line-height: 1.6; }
-.bus-popup .badge { margin-right: 6px; }
-
-/* ---- Panneau des lignes ---- */
-.panel {
-  position: fixed; top: 48px; left: 0; bottom: 0; z-index: 1100;
-  width: min(380px, 100%); background: var(--bg); box-shadow: var(--shadow);
-  display: flex; flex-direction: column; overflow: hidden;
-}
-.panel[hidden], .sheet[hidden] { display: none; }
-.panel-head { display: flex; gap: 8px; padding: 12px 12px 8px; }
-.panel-head input {
-  flex: 1; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
-}
-.stop-results { list-style: none; margin: 0; padding: 0 12px; max-height: 40vh; overflow-y: auto; }
-.stop-results li {
-  padding: 10px 4px; border-bottom: 1px solid var(--line); cursor: pointer;
-}
-.stop-results .city { color: var(--muted); font-size: 13px; }
-
-.panel-tools {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px;
-}
-.tabs { display: flex; gap: 4px; }
-.tabs button {
-  border: 1px solid var(--line); background: #fff; border-radius: 16px;
-  padding: 6px 10px; font-size: 13px; cursor: pointer;
-}
-.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.sort { font-size: 13px; color: var(--muted); }
-.sort select { font-size: 13px; }
-.panel-actions { display: flex; gap: 8px; padding: 6px 12px; }
-.panel-actions button {
-  flex: 1; padding: 6px; font-size: 13px; border: 1px solid var(--line);
-  background: #f6f8fa; border-radius: 8px; cursor: pointer;
-}
-
-.line-list { list-style: none; margin: 0; padding: 0 12px 24px; overflow-y: auto; flex: 1; }
-.line-list li {
-  display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line);
-}
-.line-list label { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
-.line-list input { width: 20px; height: 20px; }
-.line-name { font-size: 14px; }
-
-/* Pastille de ligne (numéro sur fond couleur de la ligne) */
-.badge {
-  display: inline-block; min-width: 30px; padding: 3px 6px; border-radius: 6px;
-  font-weight: 700; font-size: 13px; text-align: center;
-}
-.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-
-/* ---- Fiche arrêt ---- */
-.sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1050;
-  height: 55vh; overflow-y: auto; /* hauteur fixe : la carte sait où placer l'arrêt au-dessus */
-  background: var(--bg); border-radius: 16px 16px 0 0; box-shadow: var(--shadow);
-  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
-}
-@media (min-width: 700px) {
-  .sheet { left: auto; right: 16px; bottom: 16px; width: 380px; height: auto; max-height: 70vh; border-radius: 16px; }
-}
-.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; }
-.sheet h2 { margin: 0; font-size: 18px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
-.chips button {
-  border: 1px solid var(--line); background: #fff; border-radius: 16px;
-  padding: 4px 10px; font-size: 13px; cursor: pointer;
-}
-.chips button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
-
-.departures { list-style: none; margin: 0; padding: 0; }
-.departures li {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
-  padding: 9px 0; border-bottom: 1px solid var(--line);
-}
-.departures .dest { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.departures li { grid-template-columns: auto minmax(0, 1fr) auto; }
-.departures .time { text-align: right; font-variant-numeric: tabular-nums; max-width: 62vw; }
-@media (min-width: 700px) { .departures .time { max-width: 240px; } }
-.departures .time strong { display: block; font-size: 16px; }
-.departures .time small { color: var(--muted); font-size: 12px; }
-.departures .empty { display: block; color: var(--muted); padding: 12px 0; }
-.more {
-  width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--line);
-  background: #f6f8fa; border-radius: 10px; cursor: pointer;
 }
