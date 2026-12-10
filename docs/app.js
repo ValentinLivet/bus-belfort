@@ -589,12 +589,12 @@ function headingBetween(ax, ay, bx, by, minDistance = 15) {
   return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
 }
 
-// Direction d'un bus : 1) son déplacement réel (récent : moins de 2 min),
+// Sens approximatif d'un bus : 1) son déplacement réel (récent : moins de 2 min),
 // 2) sinon le sens de son parcours théorique, 3) sinon la dernière direction connue.
-// null si on ne sait pas.
+// null si on ne sait pas. Approximatif : dans un virage, c'est la "corde" et pas la route.
 const MOVE_HEADING_TTL = 2 * 60000;
 
-function vehicleHeading(vehicle) {
+function rawHeading(vehicle) {
   const now = Date.now();
   const prev = lastPositions[vehicle.id];
   const last = lastHeadings[vehicle.id];
@@ -624,6 +624,72 @@ function vehicleHeading(vehicle) {
     }
   }
   return last ? last.heading : null;
+}
+
+// ---------- Bus calés sur le tracé de leur ligne ----------
+// Le tracé de chaque ligne (routes.json) est découpé en petits segments en mètres.
+// On cherche le segment le plus proche du bus : la flèche prend l'orientation de la route
+// à cet endroit (dans le sens donné par rawHeading), et la pastille se pose sur la ligne.
+
+const SNAP_DISTANCE = 30;      // m : au-delà, le bus n'est pas sur son tracé (déviation…)
+const SNAP_ANGLE_PENALTY = 20; // m : pénalité pour un segment perpendiculaire au sens du bus
+const routeSegments = {};      // id ligne -> segments [{ ax, ay, bx, by, len, heading }]
+
+function segmentsOf(routeId) {
+  if (routeSegments[routeId]) return routeSegments[routeId];
+  const segments = [];
+  const route = state.routesById[routeId];
+  for (const path of route ? route.paths : []) {
+    for (let i = 0; i < path.length - 1; i++) {
+      const ax = path[i][1] * LON_M, ay = path[i][0] * LAT_M;
+      const bx = path[i + 1][1] * LON_M, by = path[i + 1][0] * LAT_M;
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 0.5) continue;
+      segments.push({ ax, ay, bx, by, len, heading: headingBetween(ax, ay, bx, by, 0) });
+    }
+  }
+  routeSegments[routeId] = segments;
+  return segments;
+}
+
+// Écart entre deux caps, de 0 à 180°
+function angleDiff(a, b) {
+  return Math.abs(((a - b + 540) % 360) - 180);
+}
+
+// Point du tracé le plus proche du bus + cap de la route à cet endroit, ou null.
+// Si le sens du bus est connu, on préfère les segments qui vont dans ce sens
+// (utile aux carrefours où le tracé se croise lui-même).
+function snapToRoute(vehicle, refHeading) {
+  const x = vehicle.lon * LON_M;
+  const y = vehicle.lat * LAT_M;
+  let best = null;
+  for (const s of segmentsOf(vehicle.routeId)) {
+    // Projection du bus sur le segment (t = 0 au début, 1 à la fin)
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * (s.bx - s.ax) + (y - s.ay) * (s.by - s.ay)) / (s.len * s.len)));
+    const px = s.ax + t * (s.bx - s.ax);
+    const py = s.ay + t * (s.by - s.ay);
+    const distance = Math.hypot(x - px, y - py);
+    if (distance > SNAP_DISTANCE) continue;
+    let heading = s.heading;
+    let score = distance;
+    if (refHeading !== null) {
+      // Le tracé peut être parcouru dans les deux sens : on garde celui du bus
+      if (angleDiff(heading, refHeading) > 90) heading = (heading + 180) % 360;
+      score += SNAP_ANGLE_PENALTY * Math.sin((angleDiff(heading, refHeading) * Math.PI) / 180);
+    }
+    if (!best || score < best.score) best = { score, heading, lat: py / LAT_M, lon: px / LON_M };
+  }
+  return best;
+}
+
+// Direction affichée : celle de la route sous le bus, dans le sens du bus.
+// Mémorise aussi vehicle.snap (position posée sur la ligne) pour l'affichage.
+function vehicleHeading(vehicle) {
+  const ref = rawHeading(vehicle);
+  vehicle.snap = snapToRoute(vehicle, ref);
+  if (vehicle.snap && ref !== null) return vehicle.snap.heading;
+  return ref;
 }
 
 // Tourne la flèche d'un marqueur, par le plus court chemin (350° -> 10° = +20°, pas -340°)
@@ -683,13 +749,16 @@ function renderBuses() {
   for (const vehicle of lastVehicles) {
     if (!state.visibleRoutes.has(vehicle.routeId)) continue;
     shown.add(vehicle.id);
+    // Direction d'abord : elle calcule aussi la position du bus posée sur sa ligne
+    const heading = vehicleHeading(vehicle);
+    const position = vehicle.snap ? [vehicle.snap.lat, vehicle.snap.lon] : [vehicle.lat, vehicle.lon];
     let marker = busMarkers[vehicle.id];
     if (!marker) {
-      marker = L.marker([vehicle.lat, vehicle.lon], { zIndexOffset: 1000 }).addTo(map);
+      marker = L.marker(position, { zIndexOffset: 1000 }).addTo(map);
       marker.bindPopup("");
       busMarkers[vehicle.id] = marker;
     } else {
-      glideMarker(marker, [vehicle.lat, vehicle.lon]);
+      glideMarker(marker, position);
     }
     // On ne redessine l'icône que si elle change (sinon elle clignote)
     const iconKey = `${vehicle.routeId}|${vehicle.waiting}`;
@@ -698,7 +767,7 @@ function renderBuses() {
       marker.iconKey = iconKey;
       marker.rotation = undefined;
     }
-    rotateArrow(marker, vehicleHeading(vehicle));
+    rotateArrow(marker, heading);
     marker.setPopupContent(busPopup(vehicle));
   }
   for (const id of Object.keys(busMarkers)) {

@@ -131,4 +131,6 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Test : l'outil de capture ne voit pas le dessin WebGL ; pour une capture, recréer la couche avec
   canvasContextAttributes: { preserveDrawingBuffer: true } depuis la console.
 - Reste : fiche arrêt glissable, finitions des autres écrans selon les retours sur téléphone.
-- Bus sur la carte : pastille ronde + flèche de direction (déplacement réel, sinon sens du parcours).
+- Bus sur la carte : pastille ronde + flèche de direction. Le bus est posé sur le tracé de sa ligne
+  (segment le plus proche à moins de 30 m, snapToRoute) et la flèche prend le cap de la route à cet endroit ;
+  le sens (avant/arrière) vient de rawHeading (déplacement réel, sinon course reconnue). Hors tracé : ancien calcul.
