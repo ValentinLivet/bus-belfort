@@ -134,3 +134,9 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Bus sur la carte : pastille ronde + flèche de direction. Le bus est posé sur le tracé de sa ligne
   (segment le plus proche à moins de 30 m, snapToRoute) et la flèche prend le cap de la route à cet endroit ;
   le sens (avant/arrière) vient de rawHeading (déplacement réel, sinon course reconnue). Hors tracé : ancien calcul.
+  Dès l'ouverture : sens déduit de la destination affichée (pathTowards : tracé dont le terminus est près
+  d'un arrêt de ce nom), et horaires détaillés des lignes affichées chargés pour reconnaître les courses.
+- Mouvement continu (motion/motionTick, réglage "busMotion") : chaque seconde, le bus avance le long du tracé
+  à sa vitesse mesurée (4 m/s par défaut), retard des données (POSITION_LAG) compensé, plafonné au prochain
+  arrêt de sa course (150 m sinon) et à 60 s d'estimation ; jamais de marche arrière sauf écart > 250 m ;
+  rattrapage accéléré (écart/3 par seconde) si le vrai bus est devant. Seulement sur l'onglet Carte, appli visible.
