@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "bus-belfort-v3";
+const CACHE = "bus-belfort-v4";
 
 // Fichiers indispensables, téléchargés dès l'installation
 const APP_SHELL = [
@@ -19,6 +19,11 @@ const APP_SHELL = [
   "data/departures/10148.json", // Sévenans UTBM
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+  "data/map-light.json",
+  "data/map-dark.json",
+  "https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css",
+  "https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js",
+  "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js",
 ];
 
 self.addEventListener("install", (event) => {

@@ -27,14 +27,36 @@ const state = {
 
 // ---------- Carte ----------
 
-// Pas de boutons +/- : sur téléphone on zoome avec deux doigts
-const map = L.map("map", { zoomControl: false }).setView(BELFORT, 13);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19,
-  attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | ' +
-    'Données bus, vélos et autopartage : Optymo via <a href="https://transport.data.gouv.fr">transport.data.gouv.fr</a> (ODbL)',
-}).addTo(map);
+// Pas de boutons +/- (sur téléphone on zoome avec deux doigts) ni de crédits Leaflet :
+// les crédits sont dans notre bouton ⓘ (#credits)
+const map = L.map("map", { zoomControl: false, attributionControl: false, maxZoom: 19 }).setView(BELFORT, 13);
+
+// Fond de carte vectoriel OpenFreeMap (gratuit, sans clé), avec nos couleurs :
+// data/map-light.json et data/map-dark.json, générés par scripts/build_map_style.py
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+const mapStyleUrl = () => new URL(`data/map-${darkScheme.matches ? "dark" : "light"}.json`, location.href).href;
+let baseMap = null;
+if (window.maplibregl && L.maplibreGL) {
+  baseMap = L.maplibreGL({ style: mapStyleUrl() }).addTo(map);
+  // Le téléphone passe en mode sombre (ou clair) : on change le style de la carte
+  darkScheme.addEventListener("change", () => baseMap.getMaplibreMap().setStyle(mapStyleUrl()));
+} else {
+  // Secours si MapLibre n'a pas pu se charger : l'ancien fond OpenStreetMap en images
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+}
+
+// Crédits : visibles au démarrage, repliés dès qu'on touche la carte ou après 5 s
+// (comme l'autorisent les règles d'OpenStreetMap), le bouton ⓘ les rouvre.
+function setupCredits() {
+  const credits = $("credits");
+  const collapse = () => credits.classList.remove("open");
+  setTimeout(collapse, 5000);
+  map.once("movestart click", collapse);
+  $("btn-credits").addEventListener("click", (e) => {
+    e.stopPropagation();
+    credits.classList.toggle("open");
+  });
+}
 
 // Le rendu "canvas" dessine les centaines d'arrêts beaucoup plus vite que des éléments HTML,
 // et "tolerance" agrandit la zone cliquable (pratique au doigt).
@@ -1376,6 +1398,7 @@ async function init() {
   state.gtfsExpired = today > meta.end;
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
+  setupCredits();
   setupSharing();
   setupTrip();
 

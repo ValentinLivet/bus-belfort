@@ -59,12 +59,24 @@ button { font: inherit; color: inherit; }
 /* ===================== Carte ===================== */
 #map { position: fixed; top: 0; left: 0; right: 0; bottom: var(--tabbar); background: var(--page); }
 
-/* Carte sombre : on inverse les couleurs des tuiles OpenStreetMap (les tracés restent en couleur) */
-@media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
-  .leaflet-container { background: #0F1318; }
-  .leaflet-control-attribution { background: rgba(26, 31, 38, 0.8) !important; color: var(--muted); }
-  .leaflet-control-attribution a { color: #9FC0DC; }
+/* Le fond de carte a sa propre version sombre (data/map-dark.json) : rien à inverser ici */
+.leaflet-container { background: var(--page); }
+
+/* Crédits : petit bouton ⓘ, le texte se déplie à gauche */
+.credits {
+  position: fixed; z-index: 900; right: 8px; bottom: calc(var(--tabbar) + 6px);
+  display: flex; align-items: center; gap: 6px; max-width: calc(100% - 16px);
+}
+.credits-text {
+  display: none; font-size: 11px; color: var(--muted); line-height: 1.4;
+  background: var(--card); border-radius: 10px; padding: 4px 8px; box-shadow: var(--shadow);
+}
+.credits-text a { color: inherit; }
+.credits.open .credits-text { display: block; }
+.credits-btn {
+  width: 22px; height: 22px; flex: none; border-radius: 50%; border: none; cursor: pointer;
+  background: var(--card); color: var(--muted); font: italic 700 13px Georgia, serif;
+  box-shadow: var(--shadow); opacity: 0.85;
 }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--fg); }
 .leaflet-tooltip { background: var(--card); color: var(--fg); border-color: var(--line); }

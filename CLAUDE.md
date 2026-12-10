@@ -117,5 +117,14 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
 - Icônes : SVG maison dans index.html (<symbol id="i-…">), pas d'émoji. Police du système (aucun téléchargement).
 - Pas d'imitation de la charte Optymo ou Naolib (identité propre).
+- Fond de carte : vectoriel OpenFreeMap (gratuit, sans clé ni quota) dessiné par MapLibre GL 5.24.1
+  (la v6 n'existe qu'en module ES, incompatible avec le pont maplibre-gl-leaflet 0.1.4).
+  Styles maison docs/data/map-light.json / map-dark.json générés par scripts/build_map_style.py
+  (couleurs façon carte "rues" : bâtiments beige, axes jaunes/orange ; sombre en tons ardoise).
+  Le style suit le mode sombre du téléphone. Repli automatique sur les tuiles OSM si MapLibre ne charge pas.
+- Crédits : bouton ⓘ en bas à droite, ouvert au démarrage puis replié au 1er geste ou après 5 s
+  (conforme aux règles d'attribution OSM).
+- Test : l'outil de capture ne voit pas le dessin WebGL ; pour une capture, recréer la couche avec
+  canvasContextAttributes: { preserveDrawingBuffer: true } depuis la console.
 - Reste : fiche arrêt glissable, finitions des autres écrans selon les retours sur téléphone.
 - Bus sur la carte : pastille ronde + flèche de direction (déplacement réel, sinon sens du parcours).
