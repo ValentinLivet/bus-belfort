@@ -270,6 +270,7 @@ async function openStop(stop) {
   renderStopStar();
   $("departures").innerHTML = `<li><span class="empty">Chargement…</span></li>`;
   $("sheet").hidden = false;
+  setSheetSize("half", false);
   focusStop(stop);
 
   try {
@@ -286,6 +287,92 @@ async function openStop(stop) {
     $("departures").innerHTML = `<li><span class="empty">Impossible de charger les horaires.</span></li>`;
     console.error(err);
   }
+}
+
+// ---------- Fiche arrêt glissable (téléphone) ----------
+// Trois hauteurs : réduite (on voit la carte), moitié (à l'ouverture), plein écran.
+// On fait glisser la zone du haut (poignée + nom de l'arrêt) ; au lâcher, la fiche se cale
+// sur la hauteur la plus proche, ou suit un geste rapide. Tout en bas : la fiche se ferme.
+// Toucher la poignée passe de moitié à plein écran et inversement.
+const SHEET_FLING = 0.5; // px/ms : au-delà, c'est un geste rapide (on suit sa direction)
+
+function sheetHeights() {
+  const available = $("map").offsetHeight; // hauteur entre le haut de l'écran et la barre d'onglets
+  return { small: Math.round(available * 0.3), half: Math.round(available * 0.55), full: available - 12 };
+}
+
+function setSheetSize(size, animate = true) {
+  const sheet = $("sheet");
+  sheet.dataset.size = size;
+  if (window.innerWidth >= 700) { sheet.style.height = ""; return; } // ordinateur : fiche flottante
+  // À l'ouverture, pas d'animation depuis l'ancienne hauteur : la fiche apparaît directement
+  if (!animate) sheet.classList.add("dragging");
+  sheet.style.height = `${sheetHeights()[size]}px`;
+  if (!animate) { void sheet.offsetHeight; sheet.classList.remove("dragging"); }
+  if (size !== "full") sheet.scrollTop = 0;
+}
+
+function setupSheetDrag() {
+  const sheet = $("sheet");
+  const handle = $("sheet-drag");
+  let drag = null;
+  let justDragged = false; // après un glissement, le navigateur envoie aussi un "click" à ignorer
+
+  handle.addEventListener("pointerdown", (e) => {
+    if (window.innerWidth >= 700 || e.target.closest("button:not(.sheet-grip)")) return;
+    drag = { startY: e.clientY, startH: sheet.offsetHeight, lastY: e.clientY, lastT: e.timeStamp, v: 0, moved: false };
+    try { handle.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+  });
+
+  handle.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dy) < 6) return; // simple toucher, pas encore un glissement
+    drag.moved = true;
+    sheet.classList.add("dragging");
+    const { full } = sheetHeights();
+    sheet.style.height = `${Math.max(60, Math.min(full, drag.startH - dy))}px`;
+    // Vitesse (px/ms, positive vers le bas), lissée
+    const dt = e.timeStamp - drag.lastT;
+    if (dt > 0) drag.v = 0.7 * ((e.clientY - drag.lastY) / dt) + 0.3 * drag.v;
+    drag.lastY = e.clientY;
+    drag.lastT = e.timeStamp;
+  });
+
+  const end = () => {
+    if (!drag) return;
+    const { moved, v } = drag;
+    drag = null;
+    sheet.classList.remove("dragging");
+    if (!moved) return; // un toucher sur la poignée est géré par "click"
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 300);
+    const h = sheet.offsetHeight;
+    const heights = sheetHeights();
+    const order = ["small", "half", "full"];
+    let size;
+    if (Math.abs(v) > SHEET_FLING) {
+      // Geste rapide : hauteur suivante dans la direction du geste (ou fermeture)
+      const above = order.filter((s) => heights[s] > h + 10);
+      const below = order.filter((s) => heights[s] < h - 10);
+      if (v < 0) size = above[0] || "full";
+      else size = below.length ? below[below.length - 1] : null;
+    } else {
+      // Lâcher lent : la hauteur la plus proche ; tout en bas, on ferme
+      size = order.reduce((best, s) => Math.abs(heights[s] - h) < Math.abs(heights[best] - h) ? s : best, "small");
+      if (h < heights.small * 0.6) size = null;
+    }
+    if (size) setSheetSize(size);
+    else closeSheet();
+  };
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+
+  $("sheet-grip").addEventListener("click", () => {
+    if (justDragged) return;
+    setSheetSize(sheet.dataset.size === "full" ? "half" : "full");
+  });
+  window.addEventListener("resize", () => { if (!sheet.hidden) setSheetSize(sheet.dataset.size || "half"); });
 }
 
 // Centre la carte sur l'arrêt, dans la partie visible au-dessus de la fiche (sur mobile)
@@ -1920,6 +2007,7 @@ async function init() {
 
   // Événements
   $("btn-close-sheet").addEventListener("click", closeSheet);
+  setupSheetDrag();
   $("btn-fav-stop").addEventListener("click", () => {
     if (!state.currentStop) return;
     toggleFavorite("stops", state.currentStop.id);

@@ -298,14 +298,23 @@ button { font: inherit; color: inherit; }
 /* ===================== Fiche arrêt ===================== */
 .sheet {
   position: fixed; left: 0; right: 0; bottom: var(--tabbar); z-index: 1050;
-  height: 55vh; overflow-y: auto;
+  height: 55vh; overflow-y: auto; overscroll-behavior: contain;
+  transition: height 0.25s ease;
   background: var(--card); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
   padding: 6px 16px 16px;
 }
 @media (min-width: 700px) {
   .sheet { left: auto; right: 16px; bottom: calc(var(--tabbar) + 16px); width: 400px; height: auto; max-height: 70vh; border-radius: 20px; }
 }
-.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 8px; }
+/* La zone de prise reste visible en haut quand on fait défiler les horaires */
+.sheet-drag {
+  position: sticky; top: -6px; z-index: 1; margin: -6px -16px 0; padding: 6px 16px 4px;
+  background: var(--card); touch-action: none; cursor: grab;
+}
+.sheet.dragging { transition: none; user-select: none; }
+.sheet.dragging .sheet-drag { cursor: grabbing; }
+.sheet-grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 10px; position: relative; }
+.sheet-grip::after { content: ""; position: absolute; inset: -12px -40px; } /* zone tactile plus large */
 .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; }
 .sheet h2 { margin: 0; font-size: 20px; }
 .sheet-actions { display: flex; align-items: center; }

@@ -145,6 +145,9 @@ Projet de quelques jours, usage personnel pour l'instant.
   (0-2, 2-5, 5-10, 10-20, 20-30 min), puis l'heure de passage réelle (interpolée entre 2 positions).
   Erreur = prévu - réel. Correction (médiane) et précision (80e centile) appliquées dans predictionFor
   dès 60 mesures sur 2 jours par tranche. Réglages : tableau, export (partage JSON), effacement.
+- Fiche arrêt glissable (téléphone, < 700 px) : zone #sheet-drag (poignée + en-tête, collante en haut),
+  3 hauteurs small/half/full (30 % / 55 % / plein, setSheetSize), geste rapide = hauteur suivante,
+  tout en bas = fermeture, toucher la poignée = moitié <-> plein écran.
 - Marqueurs de bus = BusMarker : position au sous-pixel (Leaflet arrondit au pixel entier -> bus qui « tremble »).
 - Mouvement continu (motion/motionFrame, réglage "busMotion") : à chaque image (requestAnimationFrame), le bus avance le long du tracé
   à sa vitesse mesurée (4 m/s par défaut), retard des données (POSITION_LAG) compensé, plafonné au prochain
