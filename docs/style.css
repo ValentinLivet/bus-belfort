@@ -415,3 +415,33 @@ button { font: inherit; color: inherit; }
 
 /* Réglages > Fiabilité des prévisions : boutons sous la liste */
 .settings-actions { display: flex; gap: 8px; margin: 0 4px 8px; }
+
+/* ===================== Info trafic ===================== */
+.map-chip.traffic { background: #FFF1D6; color: #7A4B00; }
+.map-chip.traffic.mine { background: #C25A00; color: #fff; }
+[data-theme="dark"] .map-chip.traffic { background: #3A2E17; color: #F2C77A; }
+[data-theme="dark"] .map-chip.traffic.mine { background: #C25A00; color: #fff; }
+.traffic-banner {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
+  border: none; border-radius: 12px; padding: 10px 12px; margin: 8px 0 4px;
+  background: #FFF1D6; color: #7A4B00; font: inherit; font-size: 13px; line-height: 1.35;
+}
+.traffic-banner[hidden] { display: none; }
+.traffic-banner .ico { width: 20px; height: 20px; flex: none; }
+.traffic-banner strong { display: block; }
+[data-theme="dark"] .traffic-banner { background: #3A2E17; color: #F2C77A; }
+.view-body .traffic-banner { margin: 0 0 12px; box-shadow: var(--shadow); }
+.traffic-dialog {
+  width: min(92vw, 440px); max-height: 80vh; padding: 14px 16px; border: none; border-radius: 18px;
+  background: var(--card); color: var(--fg); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+.traffic-dialog::backdrop { background: rgba(10, 20, 30, 0.45); }
+.traffic-head { display: flex; justify-content: space-between; align-items: center; }
+.traffic-head h2 { margin: 0; font-size: 20px; }
+.traffic-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.traffic-list li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.traffic-list .traffic-title { font-weight: 700; }
+.traffic-list .traffic-meta { color: var(--muted); font-size: 12px; margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.traffic-list .traffic-text p { margin: 6px 0; font-size: 14px; line-height: 1.45; white-space: pre-line; }
+.traffic-list .traffic-text.loading { color: var(--muted); font-size: 13px; }
+.traffic-list li.mine .traffic-title { color: #C25A00; }

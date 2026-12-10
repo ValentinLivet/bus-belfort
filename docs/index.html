@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -48,6 +48,7 @@
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
       <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></symbol>
     </defs>
   </svg>
@@ -62,6 +63,7 @@
     <div class="map-chips">
       <button id="chip-bikes" class="map-chip"><svg class="ico"><use href="#i-bike"/></svg>Vélos</button>
       <button id="chip-cars" class="map-chip"><svg class="ico"><use href="#i-car"/></svg>Autopartage</button>
+      <button id="chip-traffic" class="map-chip traffic" hidden><svg class="ico"><use href="#i-alert"/></svg><span></span></button>
     </div>
     <span id="status" class="status"></span>
   </div>
@@ -93,6 +95,7 @@
       </div>
     </div>
     </div>
+    <button id="sheet-alert" class="traffic-banner" hidden></button>
     <div id="sheet-filters" class="chips"></div>
     <p class="hint"><span class="live ontime"></span>heure corrigée avec la position du bus · sinon horaire théorique</p>
     <ul id="departures" class="departures"></ul>
@@ -100,6 +103,17 @@
   </section>
 
   <!-- ===== Onglet Trajet : Maison <-> UTBM avec l'heure limite de départ ===== -->
+  <!-- Info trafic : liste des perturbations publiées par Optymo -->
+  <dialog id="traffic-dialog" class="traffic-dialog">
+    <div class="traffic-head">
+      <h2>Info trafic</h2>
+      <button id="btn-close-traffic" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <ul id="traffic-list" class="traffic-list"></ul>
+    <p class="hint">Source : <a href="https://www.optymo.fr/infos_trafic/" target="_blank" rel="noopener">optymo.fr</a>
+      (mis à jour par Optymo, peut être incomplet).</p>
+  </dialog>
+
   <section id="view-trip" class="view" hidden>
     <div class="hero">
       <div class="hero-top">
@@ -109,6 +123,7 @@
       <div id="trip-main"></div>
     </div>
     <div class="view-body overlap">
+      <button id="trip-alert" class="traffic-banner card" hidden></button>
       <h3 class="section-title">Bus suivants</h3>
       <ul id="trip-list" class="card-list trip-list"></ul>
       <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
@@ -248,6 +263,6 @@
   <!-- Petit pont entre Leaflet (bus, arrêts…) et MapLibre (fond de carte) -->
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

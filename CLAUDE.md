@@ -57,6 +57,10 @@ Projet de quelques jours, usage personnel pour l'instant.
    `num_bikes_available` = nombre de voitures, `vehicle_types_available` = modèles. Noms = codes ("PAR30") :
    l'appli affiche l'arrêt de bus le plus proche.
    Le service worker ne met JAMAIS en cache les données d'un autre domaine (sauf Leaflet sur unpkg).
+6. Info trafic : flux RSS https://www.optymo.fr/infos_trafic/feed/ (avec le / final, sinon redirection ; CORS *).
+   Par perturbation : <title>, <link>, description HTML (.feed-description = date sans année, .info-lignes strong =
+   lignes "21,22,23"). Détail = paragraphes <p> de .wysiwyg sur la page <link> (lus en texte seul, jamais insérés en HTML).
+   Non officiel pour les applis. Pas de flux d'alertes GTFS-RT sur transport.data.gouv.fr (vérifié le 10/12/2026).
 
 ## Fonctionnalités
 ### Base
