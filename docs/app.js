@@ -224,7 +224,8 @@ function upcomingDepartures(raw, now) {
       if (!serviceRunsOn(serviceId, serviceDay)) continue;
       const time = new Date(serviceDay.getTime() + seconds * 1000);
       if (time < now - 60 * 1000) continue; // déjà passé (on garde 1 min de tolérance)
-      result.push({ time, routeId, headsign, quayId, tripId });
+      // day : décalage du jour de service, pour distinguer le même voyage d'un jour à l'autre
+      result.push({ time, routeId, headsign, quayId, tripId, day: offset });
     }
   }
   result.sort((a, b) => a.time - b.time);
@@ -474,6 +475,192 @@ document.addEventListener("visibilitychange", () => {
   else startRealtime();
 });
 
+// ---------- Écran "Mon trajet" (Maison <-> UTBM) ----------
+
+const HOME_STOP = "10139"; // Multiplexe (station parente)
+const WORK_STOP = "10148"; // Sévenans UTBM (station parente)
+const TRIP_SHOWN = 6;      // nombre de bus listés
+
+// Réglages par défaut, modifiables dans l'écran et gardés dans le téléphone (localStorage)
+const DEFAULT_SETTINGS = { walkHome: 5, walkWork: 5, margin: 2 };
+
+function loadSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("tripSettings") || "{}") };
+  } catch {
+    return { ...DEFAULT_SETTINGS }; // localStorage indisponible (navigation privée…)
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem("tripSettings", JSON.stringify(trip.settings));
+  } catch { /* tant pis : les réglages valent pour cette visite seulement */ }
+}
+
+const trip = {
+  settings: loadSettings(),
+  // Le matin on va à l'UTBM, l'après-midi on rentre
+  direction: new Date().getHours() < 12 ? "aller" : "retour",
+  rawCache: {}, // id arrêt -> horaires bruts déjà téléchargés
+};
+
+async function loadStopDepartures(stopId) {
+  if (!trip.rawCache[stopId]) {
+    trip.rawCache[stopId] = await loadJson(`data/departures/${stopId}.json`);
+  }
+  return trip.rawCache[stopId];
+}
+
+// Trouve les bus qui passent à l'arrêt de départ PUIS à l'arrêt d'arrivée (même voyage),
+// quelle que soit la ligne. Renvoie [{ departure, arrival, routeId, headsign }]
+async function findTrips(fromId, toId, now) {
+  const [fromRaw, toRaw] = await Promise.all([loadStopDepartures(fromId), loadStopDepartures(toId)]);
+  const arrivals = new Map();
+  for (const d of upcomingDepartures(toRaw, now)) arrivals.set(`${d.tripId}|${d.day}`, d.time);
+  const trips = [];
+  for (const d of upcomingDepartures(fromRaw, now)) {
+    const arrival = arrivals.get(`${d.tripId}|${d.day}`);
+    if (arrival && arrival > d.time) {
+      trips.push({ departure: d.time, arrival, routeId: d.routeId, headsign: d.headsign });
+    }
+  }
+  return trips;
+}
+
+function minutesBetween(later, earlier) {
+  return Math.round((later - earlier) / 60000);
+}
+
+function countdown(minutes) {
+  if (minutes <= 0) return "maintenant";
+  if (minutes < 60) return `dans ${minutes} min`;
+  return `dans ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+async function renderTrip() {
+  const aller = trip.direction === "aller";
+  const fromId = aller ? HOME_STOP : WORK_STOP;
+  const toId = aller ? WORK_STOP : HOME_STOP;
+  const walk = aller ? trip.settings.walkHome : trip.settings.walkWork;
+  const leaveFrom = aller ? "de chez toi" : "de l'UTBM";
+  const fromName = state.stops.find((s) => s.id === fromId).name;
+  const toName = state.stops.find((s) => s.id === toId).name;
+
+  $("trip-route").textContent = `${fromName} → ${toName}`;
+  document.querySelectorAll("#trip-direction button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.dir === trip.direction));
+
+  const now = new Date();
+  let trips;
+  try {
+    trips = await findTrips(fromId, toId, now);
+  } catch (err) {
+    console.error(err);
+    $("trip-main").innerHTML = `<p class="empty">Impossible de charger les horaires.</p>`;
+    return;
+  }
+
+  // Heure limite pour partir = départ du bus - temps de marche - marge
+  const withLeave = trips.map((t) => ({
+    ...t,
+    leave: new Date(t.departure - (walk + trip.settings.margin) * 60000),
+  }));
+  // Le prochain bus qu'on peut encore attraper en partant maintenant
+  const catchable = withLeave.filter((t) => t.leave >= now - 30000);
+  const next = catchable[0];
+
+  if (!next) {
+    $("trip-main").innerHTML = `<p class="empty">Aucun bus prévu d'ici demain.</p>`;
+    $("trip-list").innerHTML = "";
+    return;
+  }
+
+  const leaveIn = minutesBetween(next.leave, now);
+  const urgent = leaveIn <= 2;
+  $("trip-main").innerHTML = `
+    <div class="leave-card${urgent ? " urgent" : ""}">
+      <div class="leave-label">Pars ${leaveFrom} avant</div>
+      <div class="leave-time">${formatTime(next.leave)}</div>
+      <div class="leave-countdown">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</div>
+      <div class="leave-bus">
+        ${badgeHtml(state.routesById[next.routeId])}
+        <span>→ ${next.headsign}</span>
+      </div>
+      <div class="leave-detail">
+        Bus à <strong>${formatTime(next.departure)}</strong> à ${fromName}
+        · arrivée <strong>${formatTime(next.arrival)}</strong>
+        (${minutesBetween(next.arrival, next.departure)} min)
+      </div>
+    </div>`;
+
+  // Bus suivants, plus le précédent s'il passe encore (attrapable en courant)
+  const missed = withLeave.filter((t) => t.leave < now - 30000 && t.departure > now);
+  const list = $("trip-list");
+  list.innerHTML = "";
+  for (const t of [...missed.slice(-1), ...catchable.slice(1, TRIP_SHOWN)]) {
+    const late = t.leave < now - 30000;
+    const li = document.createElement("li");
+    li.className = late ? "late" : "";
+    li.innerHTML = `
+      ${badgeHtml(state.routesById[t.routeId])}
+      <span class="trip-times">
+        <strong>${formatTime(t.departure)}</strong> → ${formatTime(t.arrival)}
+        <small>${late ? "trop tard sauf en courant" : `partir avant ${formatTime(t.leave)}`}</small>
+      </span>
+      <span class="trip-in">${countdown(minutesBetween(t.departure, now))}</span>`;
+    list.appendChild(li);
+  }
+}
+
+function renderTripSettings() {
+  $("set-walk-home").value = trip.settings.walkHome;
+  $("set-walk-work").value = trip.settings.walkWork;
+  $("set-margin").value = trip.settings.margin;
+}
+
+function openTrip() {
+  $("trip").hidden = false;
+  $("btn-trip").classList.add("active");
+  renderTrip();
+}
+
+function closeTrip() {
+  $("trip").hidden = true;
+  $("btn-trip").classList.remove("active");
+}
+
+function setupTrip() {
+  renderTripSettings();
+  $("btn-trip").addEventListener("click", () => ($("trip").hidden ? openTrip() : closeTrip()));
+  $("btn-close-trip").addEventListener("click", closeTrip);
+  for (const button of document.querySelectorAll("#trip-direction button")) {
+    button.addEventListener("click", () => {
+      trip.direction = button.dataset.dir;
+      renderTrip();
+    });
+  }
+  for (const [inputId, key] of [["set-walk-home", "walkHome"], ["set-walk-work", "walkWork"],
+    ["set-margin", "margin"]]) {
+    $(inputId).addEventListener("change", (e) => {
+      const value = Math.max(0, Math.min(60, parseInt(e.target.value, 10) || 0));
+      trip.settings[key] = value;
+      e.target.value = value;
+      saveSettings();
+      renderTrip();
+    });
+  }
+  $("btn-trip-map").addEventListener("click", () => {
+    closeTrip();
+    const stop = state.stops.find((s) => s.id === (trip.direction === "aller" ? HOME_STOP : WORK_STOP));
+    openStop(stop);
+  });
+  // Met à jour le compte à rebours toutes les 30 s
+  setInterval(() => { if (!$("trip").hidden) renderTrip(); }, 30000);
+  // C'est l'usage principal : l'écran s'ouvre au lancement de l'appli
+  openTrip();
+}
+
 // ---------- Démarrage ----------
 
 async function loadJson(path) {
@@ -507,6 +694,7 @@ async function init() {
   state.gtfsExpired = today > meta.end;
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
+  setupTrip();
 
   // Événements
   $("btn-lines").addEventListener("click", () => ($("panel").hidden ? openPanel() : closePanel()));

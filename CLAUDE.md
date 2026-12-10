@@ -68,10 +68,12 @@ Projet de quelques jours, usage personnel pour l'instant.
 1. FAIT : GTFS -> JSON + carte (lignes, arrêts, position) + horaires théoriques par arrêt
 2. FAIT : bus en temps réel sur la carte (rafraîchi toutes les 15 s, en pause quand l'appli est cachée)
 3. FAIT : mise en ligne sur GitHub Pages. RESTE : installation PWA (manifest + service worker)
-4. Écran "Maison -> UTBM" avec heure limite de départ
+4. FAIT : écran "Mon trajet" (aller/retour Multiplexe <-> Sévenans UTBM), heure limite de départ,
+   réglages marche/marge dans localStorage (clé "tripSettings"). S'ouvre au lancement.
 5. Favoris, annoncé vs prédit, finitions
 
 ## Conventions
+- À chaque modification de app.js ou style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone)
 - Code : noms de variables en anglais, commentaires en français
 - Petits commits Git, un par fonctionnalité
 - Ne jamais committer de secrets ; pas de clé API requise
