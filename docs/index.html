@@ -14,9 +14,11 @@
       document.documentElement.dataset.theme = dark ? "dark" : "light";
     })();
   </script>
-  <title>Bus Belfort</title>
+  <title>Pile Poil</title>
+  <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <!-- Leaflet : bibliothèque de carte interactive (gratuite, légère, standard pour OpenStreetMap) -->
@@ -26,7 +28,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -164,6 +166,11 @@
       <h2 class="hero-title">Réglages</h2>
     </div>
     <div class="view-body">
+      <div class="card brand">
+        <img src="icons/logo.svg" alt="" width="48" height="48">
+        <div><strong class="brand-name"><span>P</span>ile <span>P</span>oil</strong>
+          <small>Le bus, pile à l'heure</small></div>
+      </div>
       <h3 class="section-title">Apparence</h3>
       <div class="card settings-list">
         <div class="settings-row">
@@ -230,6 +237,6 @@
   <!-- Petit pont entre Leaflet (bus, arrêts…) et MapLibre (fond de carte) -->
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 {
-  "name": "Bus Belfort",
-  "short_name": "Bus Belfort",
-  "description": "Bus Optymo à Belfort : carte, temps réel, horaires et trajet maison-UTBM",
+  "name": "Pile Poil",
+  "short_name": "Pile Poil",
+  "description": "Le bus, pile à l'heure. Bus Optymo à Belfort : carte, temps réel, horaires et trajet maison-UTBM",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
@@ -12,6 +12,6 @@
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

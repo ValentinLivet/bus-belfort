@@ -1,4 +1,4 @@
-// Appli Bus Belfort : carte, lignes, arrêts, position et horaires théoriques.
+// Appli Pile Poil (bus de Belfort) : carte, lignes, arrêts, position et horaires théoriques.
 // Tout tourne dans le navigateur : les données viennent des fichiers JSON de data/
 // (générés par scripts/build_gtfs.py).
 

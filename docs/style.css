@@ -1,4 +1,4 @@
-/* Bus Belfort — thème "ardoise et sable", clair + sombre automatique.
+/* Pile Poil — thème "ardoise et sable", clair + sombre automatique.
    Toutes les couleurs passent par des variables : le mode sombre ne fait que les redéfinir. */
 :root {
   --brand: #2E4A62;        /* ardoise : en-têtes, éléments actifs */
@@ -395,3 +395,11 @@ button { font: inherit; color: inherit; }
 
 .settings-row[hidden] { display: none; }
 .settings-row > span:last-child { white-space: nowrap; }
+
+/* Nom et logo de l'appli (haut de l'onglet Réglages) : les deux P en sable */
+.brand { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.brand img { border-radius: 10px; flex: none; }
+.brand-name { display: block; font-size: 20px; letter-spacing: .2px; color: var(--fg); }
+.brand-name span { color: #C99A3A; }
+[data-theme="dark"] .brand-name span { color: var(--sand); }
+.brand small { color: var(--muted); }

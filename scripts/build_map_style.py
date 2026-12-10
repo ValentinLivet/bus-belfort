@@ -130,8 +130,8 @@ def main():
     for layer in dark["layers"]:
         if layer["id"] in ("road_area_pattern",):
             layer.setdefault("layout", {})["visibility"] = "none"
-    light["name"] = "Bus Belfort clair (d'après OpenFreeMap Liberty)"
-    dark["name"] = "Bus Belfort sombre (d'après OpenFreeMap Liberty)"
+    light["name"] = "Pile Poil clair (d'après OpenFreeMap Liberty)"
+    dark["name"] = "Pile Poil sombre (d'après OpenFreeMap Liberty)"
     for name, style in (("map-light.json", light), ("map-dark.json", dark)):
         path = OUT_DIR / name
         path.write_text(json.dumps(style, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
