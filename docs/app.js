@@ -2149,9 +2149,20 @@ async function init() {
   const today = gtfsDate(new Date());
   state.gtfsExpired = today > meta.end;
   const ymd = (s) => `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
+  // Jours restants avant la fin de validité (la tâche GitHub hebdomadaire propose la mise à jour)
+  const endDate = new Date(+meta.end.slice(0, 4), +meta.end.slice(4, 6) - 1, +meta.end.slice(6, 8));
+  const daysLeft = Math.ceil((endDate - new Date()) / 86400000);
+  const expiresSoon = !state.gtfsExpired && daysLeft <= 21;
   $("gtfs-validity").textContent = state.gtfsExpired
     ? `Périmés depuis le ${ymd(meta.end)} : mise à jour nécessaire`
+    : expiresSoon ? `Valables jusqu'au ${ymd(meta.end)} : plus que ${daysLeft} jour${daysLeft > 1 ? "s" : ""}`
     : `Valables du ${ymd(meta.start)} au ${ymd(meta.end)}`;
+  if (state.gtfsExpired || expiresSoon) {
+    $("gtfs-warning").hidden = false;
+    $("gtfs-warning").textContent = state.gtfsExpired
+      ? "⚠ Les horaires de l'appli sont périmés : les heures théoriques peuvent être fausses."
+      : `⚠ Les horaires de l'appli expirent le ${ymd(meta.end)}. Une mise à jour sera proposée dès qu'Optymo publiera les nouveaux.`;
+  }
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
   setupCredits();

@@ -445,3 +445,7 @@ button { font: inherit; color: inherit; }
 .traffic-list .traffic-text p { margin: 6px 0; font-size: 14px; line-height: 1.45; white-space: pre-line; }
 .traffic-list .traffic-text.loading { color: var(--muted); font-size: 13px; }
 .traffic-list li.mine .traffic-title { color: #C25A00; }
+
+.gtfs-warning { color: #7A4B00; background: #FFF1D6; border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; }
+.gtfs-warning[hidden] { display: none; }
+[data-theme="dark"] .gtfs-warning { color: #F2C77A; background: #3A2E17; }

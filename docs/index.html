@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -124,6 +124,7 @@
     </div>
     <div class="view-body overlap">
       <button id="trip-alert" class="traffic-banner card" hidden></button>
+      <p id="gtfs-warning" class="hint gtfs-warning" hidden></p>
       <h3 class="section-title">Bus suivants</h3>
       <ul id="trip-list" class="card-list trip-list"></ul>
       <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
@@ -263,6 +264,6 @@
   <!-- Petit pont entre Leaflet (bus, arrêts…) et MapLibre (fond de carte) -->
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
-  <script src="app.js?v=27"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

@@ -1,0 +1,67 @@
+# Tâche automatique (gratuite, sur les serveurs de GitHub) : chaque lundi, vérifie si Optymo a publié
+# de nouveaux horaires. Si oui, régénère les données sur une branche et propose une PR.
+# Rien n'est publié tant que la PR n'est pas fusionnée dans main.
+# Lancement manuel possible : onglet Actions > "Mise à jour des horaires Optymo" > Run workflow.
+name: Mise à jour des horaires Optymo
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"   # lundi 5 h 17 UTC (6 h 17 ou 7 h 17 à Belfort)
+  workflow_dispatch:
+
+permissions:
+  contents: write        # pousser la branche
+  pull-requests: write   # ouvrir la PR
+  issues: write          # solution de repli si GitHub refuse la PR
+
+concurrency: update-gtfs
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier la version publiée et régénérer les données
+        id: gtfs
+        run: python scripts/update_gtfs.py
+
+      - name: Proposer la mise à jour
+        if: steps.gtfs.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.gtfs.outputs.version }}
+          START: ${{ steps.gtfs.outputs.start }}
+          END: ${{ steps.gtfs.outputs.end }}
+        run: |
+          branch="horaires-$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9' '-' | sed 's/-*$//')"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Cette version est déjà proposée sur la branche $branch."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add gtfs.zip docs/data
+          git commit -m "Horaires Optymo : version $VERSION (valables du $START au $END)"
+          git push origin "$branch"
+
+          title="Nouveaux horaires Optymo (version $VERSION)"
+          body="Optymo a publié de nouveaux horaires sur transport.data.gouv.fr.
+
+          - Version : $VERSION
+          - Valables du $START au $END (format AAAAMMJJ)
+
+          Les données de l'appli (docs/data) ont été régénérées par scripts/build_gtfs.py.
+          Fusionner cette PR met les nouveaux horaires en ligne."
+          if ! gh pr create --base main --head "$branch" --title "$title" --body "$body"; then
+            # Réglage du dépôt qui interdit aux tâches d'ouvrir des PR : on prévient par un ticket
+            gh issue create --title "$title" --body "$body
+
+          GitHub n'a pas autorisé la tâche à ouvrir la PR. Pour la créer en un clic :
+          https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
+          fi

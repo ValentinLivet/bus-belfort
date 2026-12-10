@@ -216,10 +216,11 @@ def main():
         data["trips"].append([trip_id, trip["service_id"], trip["trip_headsign"], times])
 
     # --- Écriture des fichiers ---
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    (OUT_DIR / "departures").mkdir(parents=True)
-    (OUT_DIR / "trips").mkdir()
+    # On ne vide que les dossiers produits par ce script (pas les styles de carte, par ex.)
+    for sub in ("departures", "trips"):
+        if (OUT_DIR / sub).exists():
+            shutil.rmtree(OUT_DIR / sub)
+        (OUT_DIR / sub).mkdir(parents=True)
     for route_id, data in route_trips.items():
         with open(OUT_DIR / "trips" / f"{route_id}.json", "w", encoding="utf-8") as f:
             json.dump({"stops": data["stops"], "trips": data["trips"]}, f,

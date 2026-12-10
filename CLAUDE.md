@@ -62,6 +62,12 @@ Projet de quelques jours, usage personnel pour l'instant.
    lignes "21,22,23"). Détail = paragraphes <p> de .wysiwyg sur la page <link> (lus en texte seul, jamais insérés en HTML).
    Non officiel pour les applis. Pas de flux d'alertes GTFS-RT sur transport.data.gouv.fr (vérifié le 10/12/2026).
 
+Mise à jour des horaires : tâche GitHub .github/workflows/update-gtfs.yml (lundi 5 h 17 UTC + lancement manuel)
+-> scripts/update_gtfs.py (télécharge l'adresse permanente du GTFS, compare feed_version à docs/data/meta.json,
+relance build_gtfs.py si différent) -> branche horaires-<version> + PR (ou ticket avec lien si GitHub refuse la PR).
+Rien n'est publié avant fusion. L'appli avertit 21 jours avant la fin de validité (#gtfs-warning, Réglages).
+build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data/trips.
+
 ## Fonctionnalités
 ### Base
 - Carte de la ville + position temps réel des bus
