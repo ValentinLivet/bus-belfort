@@ -15,6 +15,7 @@ Bibliothèque standard uniquement (csv, zipfile, json) : aucune dépendance à i
 import csv
 import io
 import json
+import re
 import shutil
 import zipfile
 from collections import Counter, defaultdict
@@ -31,11 +32,25 @@ IGNORED_ROUTES = {"ALS", "VLS", "48"}
 SIMPLIFY_TOLERANCE = 0.00005
 
 
+# Sécurité : les noms du GTFS sont affichés dans l'appli au milieu de HTML. Le fichier est désormais
+# mis à jour automatiquement (sans relecture) : on retire donc les caractères qui pourraient y former
+# des balises ou sortir d'un attribut. "<" et ">" (utilisés comme flèches dans certains noms de ligne,
+# ex. "Belfort > Rougemont") deviennent "‹" et "›", les guillemets droits deviennent typographiques.
+UNSAFE_CHARS = str.maketrans({"<": "‹", ">": "›", '"': "”", "`": "'"})
+HEX_COLOR = re.compile(r"^[0-9A-Fa-f]{6}$")
+
+
+def safe_color(value, default):
+    """Couleur de ligne "#RRGGBB" ; valeur par défaut si le GTFS contient autre chose."""
+    return "#" + (value if HEX_COLOR.match(value or "") else default)
+
+
 def read_csv(archive, name):
-    """Lit un fichier CSV du zip et renvoie une liste de dictionnaires."""
+    """Lit un fichier CSV du zip et renvoie une liste de dictionnaires (textes nettoyés)."""
     with archive.open(name) as f:
         # utf-8-sig : enlève l'éventuel BOM en début de fichier
-        return list(csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig")))
+        rows = csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
+        return [{k: (v or "").translate(UNSAFE_CHARS) for k, v in row.items()} for row in rows]
 
 
 def time_to_seconds(hhmmss):
@@ -176,8 +191,8 @@ def main():
             "id": r["route_id"],
             "short": r["route_short_name"],
             "long": r["route_long_name"],
-            "color": "#" + (r["route_color"] or "888888"),
-            "text": "#" + (r["route_text_color"] or "FFFFFF"),
+            "color": safe_color(r["route_color"], "888888"),
+            "text": safe_color(r["route_text_color"], "FFFFFF"),
             "sort": int(r["route_sort_order"] or 999),
             "agency": r["agency_id"],
             "paths": paths,

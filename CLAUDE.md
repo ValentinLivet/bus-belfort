@@ -27,6 +27,16 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Données statiques : `scripts/build_gtfs.py` (Python 3.12, bibliothèque standard uniquement) lit `gtfs.zip`
   et génère des JSON compacts dans `docs/data/`. Relancer ce script à chaque nouveau GTFS.
 - Stockage local utilisateur (favoris, maison/travail) : localStorage.
+- Code JS découpé par thème dans `docs/js/` (scripts classiques, variables globales partagées, chargés
+  dans l'ordre par index.html) : 00-theme (dans le <head>), 01-base (état, carte, utilitaires dont escapeHtml),
+  02-lines-stops, 03-stop-sheet, 04-traffic, 05-ui (thème, onglets, position), 06-buses (temps réel,
+  calage, mouvement), 07-sharing (vélos/autos), 08-predictions (prédit + fiabilité), 09-trip, 10-main (démarrage).
+- Sécurité : CSP dans index.html (liste blanche des domaines ; à compléter si on ajoute une source de données),
+  aucun script en ligne ; tout texte venu de l'extérieur passe par escapeHtml avant d'aller dans du HTML ;
+  build_gtfs.py nettoie les textes (<>"` remplacés) et valide les couleurs du GTFS (mis à jour sans relecture).
+- Service worker : précharge aussi les fichiers `?v=N` cités dans index.html et supprime leurs anciennes versions.
+- Écran trajet : sens choisi selon la position (arrêt le plus proche entre Multiplexe et UTBM), sinon selon
+  l'heure ; le bouton ⇄ a le dernier mot. Raccourci d'icône « Mon trajet » = `./?view=trip` (manifeste).
 
 ## Commandes
 - Générer les données : `py -3.12 scripts/build_gtfs.py`
@@ -105,7 +115,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 8. RESTE : test terrain de la prédiction ; idée : estimer la position actuelle du bus le long du tracé
 
 ## Conventions
-- À chaque modification de app.js ou style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone)
+- À chaque modification d'un fichier js/ ou de style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone ;
+  même numéro pour tous les fichiers js/)
 - Si on change la liste APP_SHELL ou la logique de docs/sw.js : augmenter `CACHE` ("bus-belfort-vN")
 - Les données JSON sont servies "cache puis réseau" : après un nouveau GTFS, la 2e ouverture montre les nouvelles
 - Code : noms de variables en anglais, commentaires en français
@@ -130,7 +141,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   (favicon + encart en haut de l'onglet Réglages). Le dépôt et le cache du service worker gardent le nom bus-belfort.
 - Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris, Réglages. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
 - Thème : réglage localStorage "theme" = auto | light | dark (light par défaut), appliqué par l'attribut data-theme de <html>
-  (petit script dans le <head> pour éviter un flash, puis applyTheme() dans app.js qui change aussi le style de carte).
+  (petit script dans le <head> pour éviter un flash, puis applyTheme() dans js/05-ui.js qui change aussi le style de carte).
   Dans style.css, le sombre s'écrit [data-theme="dark"] … (jamais @media prefers-color-scheme).
 - Onglet Réglages : thème, temps de marche et marge du trajet, bouton Installer, validité du GTFS, sources/licences.
 - Icônes : SVG maison dans index.html (<symbol id="i-…">), pas d'émoji. Police du système (aucun téléchargement).

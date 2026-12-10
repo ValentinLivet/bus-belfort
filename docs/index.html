@@ -6,14 +6,11 @@
   <!-- Couleur de la barre du téléphone : ardoise en clair, presque noir en sombre -->
   <meta name="theme-color" content="#2E4A62">
   <meta name="color-scheme" content="light dark">
-  <!-- Pose le thème (clair/sombre) avant le premier affichage, pour éviter un flash de la mauvaise couleur -->
-  <script>
-    (function () {
-      var pref = localStorage.getItem("theme") || "light";
-      var dark = pref === "dark" || (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-    })();
-  </script>
+  <!-- Sécurité (CSP) : le navigateur refuse tout code ou toute connexion hors de cette liste.
+       'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
+  <script src="js/00-theme.js?v=33"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -264,6 +261,16 @@
   <!-- Petit pont entre Leaflet (bus, arrêts…) et MapLibre (fond de carte) -->
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
-  <script src="app.js?v=29"></script>
+  <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
+  <script src="js/01-base.js?v=33"></script>
+  <script src="js/02-lines-stops.js?v=33"></script>
+  <script src="js/03-stop-sheet.js?v=33"></script>
+  <script src="js/04-traffic.js?v=33"></script>
+  <script src="js/05-ui.js?v=33"></script>
+  <script src="js/06-buses.js?v=33"></script>
+  <script src="js/07-sharing.js?v=33"></script>
+  <script src="js/08-predictions.js?v=33"></script>
+  <script src="js/09-trip.js?v=33"></script>
+  <script src="js/10-main.js?v=33"></script>
 </body>
 </html>

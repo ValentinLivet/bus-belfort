@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "bus-belfort-v7";
+const CACHE = "bus-belfort-v8";
 
 // Fichiers indispensables, téléchargés dès l'installation
 const APP_SHELL = [
@@ -27,13 +27,31 @@ const APP_SHELL = [
   "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js",
 ];
 
+// Fichiers de l'appli cités dans index.html avec leur version (js/…?v=N, style.css?v=N) :
+// lus directement dans la page, pour ne pas avoir à tenir une deuxième liste ici.
+async function versionedFiles() {
+  const html = await (await fetch("index.html", { cache: "reload" })).text();
+  return [...html.matchAll(/(?:src|href)="([^":]+\?v=\d+)"/g)].map((m) => m[1]);
+}
+
 self.addEventListener("install", (event) => {
   // cache: "reload" : on prend les fichiers sur le serveur, pas dans le cache du navigateur
   // (sinon on pouvait mettre en mémoire une ancienne version, ex. l'ancien nom dans le manifeste)
-  event.waitUntil(caches.open(CACHE).then((cache) =>
-    cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: "reload" })))));
+  event.waitUntil(caches.open(CACHE).then(async (cache) => {
+    const files = [...new Set([...APP_SHELL, ...(await versionedFiles())])];
+    await cache.addAll(files.map((url) => new Request(url, { cache: "reload" })));
+  }));
   self.skipWaiting(); // la nouvelle version prend la main sans attendre
 });
+
+// Un fichier versionné (?v=N) remplace ses anciennes versions dans le cache (sinon elles s'accumulent)
+async function dropOldVersions(cache, url) {
+  if (!url.searchParams.has("v")) return;
+  for (const old of await cache.keys()) {
+    const oldUrl = new URL(old.url);
+    if (oldUrl.pathname === url.pathname && oldUrl.search !== url.search) await cache.delete(old);
+  }
+}
 
 self.addEventListener("activate", (event) => {
   // Supprime les caches des anciennes versions
@@ -75,7 +93,10 @@ self.addEventListener("fetch", (event) => {
       const cached = await cache.match(request);
       const network = fetch(request)
         .then((response) => {
-          if (response.ok) cache.put(request, response.clone());
+          if (response.ok) {
+            cache.put(request, response.clone());
+            if (url.origin === self.location.origin) dropOldVersions(cache, url);
+          }
           return response;
         })
         .catch(() => cached);
