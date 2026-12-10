@@ -3,13 +3,13 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "bus-belfort-v6";
+const CACHE = "bus-belfort-v7";
 
 // Fichiers indispensables, téléchargés dès l'installation
 const APP_SHELL = [
   "./",
   "index.html",
-  "manifest.webmanifest?v=2",
+  "manifest.webmanifest?v=3",
   "icons/icon-192.png",
   "icons/logo.svg",
   "data/routes.json",

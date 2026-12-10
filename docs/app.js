@@ -739,6 +739,7 @@ function locateUser(silent = false) {
         map.setView(latlng, 16);
         centerOnNextFix = false;
       }
+      autoTripDirection(latlng);
     },
     (err) => {
       $("btn-locate").classList.remove("active");
@@ -1855,8 +1856,11 @@ function saveSettings() {
 
 const trip = {
   settings: loadSettings(),
-  // Le matin on va à l'UTBM, l'après-midi on rentre
+  // Sens par défaut tant qu'on n'a pas la position : le matin on va à l'UTBM, l'après-midi on rentre.
+  // Dès que la position est connue, autoTripDirection choisit selon l'arrêt le plus proche.
   direction: new Date().getHours() < 12 ? "aller" : "retour",
+  directionByUser: false, // true si l'utilisateur a inversé lui-même le sens : on ne le change plus
+  directionFromPosition: false,
   rawCache: {}, // id arrêt -> horaires bruts déjà téléchargés
 };
 
@@ -2092,6 +2096,7 @@ function setupTrip() {
   // Bouton ⇄ : inverse le sens (aller vers l'UTBM / retour à la maison)
   $("btn-swap").addEventListener("click", () => {
     trip.direction = trip.direction === "aller" ? "retour" : "aller";
+    trip.directionByUser = true;
     renderTrip();
   });
   for (const [inputId, key] of [["set-walk-home", "walkHome"], ["set-walk-work", "walkWork"],
@@ -2111,6 +2116,21 @@ function setupTrip() {
   });
   // Met à jour le compte à rebours toutes les 30 s
   setInterval(() => { if (state.view === "trip") renderTrip(); }, 30000);
+}
+
+// Choisit le sens du trajet selon la position : plus près de l'UTBM que de la maison -> retour.
+function autoTripDirection([lat, lon]) {
+  if (trip.directionByUser) return;
+  const home = state.stops.find((s) => s.id === HOME_STOP);
+  const work = state.stops.find((s) => s.id === WORK_STOP);
+  if (!home || !work) return;
+  const distance = (s) => Math.hypot((s.lat - lat) * LAT_M, (s.lon - lon) * LON_M);
+  const direction = distance(work) < distance(home) ? "retour" : "aller";
+  trip.directionFromPosition = true;
+  if (direction !== trip.direction) {
+    trip.direction = direction;
+    if (state.view === "trip") renderTrip();
+  }
 }
 
 // ---------- Démarrage ----------
@@ -2181,7 +2201,9 @@ async function init() {
     $("search").focus();
   });
   // L'appli s'ouvre sur la carte, centrée sur l'utilisateur
-  showView("map");
+  // Raccourci "Mon trajet" de l'icône (appui long) : ouvre directement l'écran trajet
+  const startView = new URLSearchParams(location.search).get("view");
+  showView(startView === "trip" ? "trip" : "map");
   locateUser(true);
 
   // Événements
