@@ -34,12 +34,11 @@ const map = L.map("map", { zoomControl: false, attributionControl: false, maxZoo
 // Fond de carte vectoriel OpenFreeMap (gratuit, sans clé), avec nos couleurs :
 // data/map-light.json et data/map-dark.json, générés par scripts/build_map_style.py
 const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
-const mapStyleUrl = () => new URL(`data/map-${darkScheme.matches ? "dark" : "light"}.json`, location.href).href;
+const currentTheme = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+const mapStyleUrl = () => new URL(`data/map-${currentTheme()}.json`, location.href).href;
 let baseMap = null;
 if (window.maplibregl && L.maplibreGL) {
   baseMap = L.maplibreGL({ style: mapStyleUrl() }).addTo(map);
-  // Le téléphone passe en mode sombre (ou clair) : on change le style de la carte
-  darkScheme.addEventListener("change", () => baseMap.getMaplibreMap().setStyle(mapStyleUrl()));
 } else {
   // Secours si MapLibre n'a pas pu se charger : l'ancien fond OpenStreetMap en images
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
@@ -393,10 +392,49 @@ function closeSheet() {
   selectedMarker = null;
 }
 
+// ---------- Thème clair / sombre ----------
+// Réglage "theme" dans localStorage : "auto" (suit le téléphone), "light" ou "dark".
+// Le thème est appliqué via l'attribut data-theme de <html> (lu par style.css).
+
+const THEME_BAR_COLORS = { light: "#2E4A62", dark: "#1B2836" }; // barre d'état du téléphone
+
+function themePreference() {
+  return localStorage.getItem("theme") || "auto";
+}
+
+function applyTheme() {
+  const pref = themePreference();
+  const theme = pref === "dark" || (pref === "auto" && darkScheme.matches) ? "dark" : "light";
+  const changed = document.documentElement.dataset.theme !== theme;
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = THEME_BAR_COLORS[theme];
+  document.querySelectorAll("#theme-choice button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.themeChoice === pref));
+  // Le fond de carte a son propre style clair ou sombre
+  if (changed && baseMap) baseMap.getMaplibreMap().setStyle(mapStyleUrl());
+}
+
+function setupTheme() {
+  for (const button of document.querySelectorAll("#theme-choice button")) {
+    button.addEventListener("click", () => {
+      localStorage.setItem("theme", button.dataset.themeChoice);
+      applyTheme();
+    });
+  }
+  // En mode automatique, on suit le téléphone quand il change de mode
+  darkScheme.addEventListener("change", () => { if (themePreference() === "auto") applyTheme(); });
+  applyTheme();
+}
+
+function renderSettings() {
+  renderTripSettings();
+  applyTheme(); // met à jour le bouton actif
+}
+
 // ---------- Onglets (barre du bas) ----------
 // La carte reste toujours en fond ; les autres onglets sont des écrans posés par-dessus.
 
-const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs" };
+const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings" };
 
 function showView(name) {
   state.view = name;
@@ -406,6 +444,7 @@ function showView(name) {
   if (name === "trip") renderTrip();
   if (name === "stops") renderStopSearch(); // affiche les arrêts favoris tant qu'on n'a rien tapé
   if (name === "favs") renderFavorites();
+  if (name === "settings") renderSettings();
   if (name === "map") map.invalidateSize();
 }
 
@@ -1396,9 +1435,14 @@ async function init() {
   // Avertit si le fichier GTFS est périmé
   const today = gtfsDate(new Date());
   state.gtfsExpired = today > meta.end;
+  const ymd = (s) => `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
+  $("gtfs-validity").textContent = state.gtfsExpired
+    ? `Périmés depuis le ${ymd(meta.end)} : mise à jour nécessaire`
+    : `Valables du ${ymd(meta.start)} au ${ymd(meta.end)}`;
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
   setupCredits();
+  setupTheme();
   setupSharing();
   setupTrip();
 
@@ -1472,16 +1516,16 @@ let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   installPrompt = event;
-  $("btn-install").hidden = false;
+  $("install-row").hidden = false;
 });
 $("btn-install").addEventListener("click", async () => {
   if (!installPrompt) return;
   installPrompt.prompt();
   await installPrompt.userChoice;
   installPrompt = null;
-  $("btn-install").hidden = true;
+  $("install-row").hidden = true;
 });
-window.addEventListener("appinstalled", () => ($("btn-install").hidden = true));
+window.addEventListener("appinstalled", () => ($("install-row").hidden = true));
 
 // Prévient quand on est hors ligne (le temps réel et le fond de carte ne marchent plus)
 window.addEventListener("offline", () => setStatus("Hors ligne · horaires théoriques"));

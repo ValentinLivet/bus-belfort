@@ -20,8 +20,9 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Thème sombre : activé par l'attribut data-theme="dark" sur <html>
+   (posé par app.js selon le réglage : automatique, clair ou sombre) */
+:root[data-theme="dark"] {
     --brand: #1B2836;
     --brand-ink: #E6EBF1;
     --sand: #E8C77A;
@@ -37,7 +38,6 @@
     --danger-bg: #5A1F18; --danger-ink: #FFD6CF;
     --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -101,7 +101,7 @@ button { font: inherit; color: inherit; }
 }
 .map-chip .ico { width: 16px; height: 16px; }
 .map-chip.active { background: var(--brand); color: var(--brand-ink); }
-@media (prefers-color-scheme: dark) { .map-chip.active { background: var(--sand); color: var(--sand-ink); } }
+[data-theme="dark"] .map-chip.active { background: var(--sand); color: var(--sand-ink); }
 .status {
   align-self: flex-start; font-size: 12px; color: var(--muted);
   background: var(--card); border-radius: 10px; padding: 3px 8px; box-shadow: var(--shadow);
@@ -245,9 +245,8 @@ button { font: inherit; color: inherit; }
 }
 .tabs .ico { width: 16px; height: 16px; }
 .tabs button.active, .chips button.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
-@media (prefers-color-scheme: dark) {
-  .tabs button.active, .chips button.active { background: var(--sand); color: var(--sand-ink); border-color: var(--sand); }
-}
+[data-theme="dark"] .tabs button.active, [data-theme="dark"] .chips button.active,
+[data-theme="dark"] .segmented button.active { background: var(--sand); color: var(--sand-ink); border-color: var(--sand); }
 #sort {
   font-size: 13px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--card); color: var(--fg);
@@ -363,3 +362,36 @@ button { font: inherit; color: inherit; }
   width: 12px; height: 12px; border-radius: 3px; background: #8a94a0; border: 2px solid #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
+
+/* ===================== Réglages ===================== */
+.settings-list { padding: 4px 14px; }
+.settings-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 12px 0; font-size: 15px; border-bottom: 1px solid var(--line);
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.settings-row input[type="number"] {
+  width: 60px; font-size: 16px; padding: 5px 6px; text-align: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--fg);
+}
+.settings-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
+[data-theme="dark"] .settings-row input[type="checkbox"] { accent-color: var(--sand); }
+/* Sélecteur à 3 boutons (Automatique / Clair / Sombre) */
+.segmented { display: flex; background: var(--page); border-radius: 12px; padding: 3px; gap: 3px; width: 100%; }
+.segmented button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  border: 1px solid transparent; background: none; border-radius: 10px; padding: 8px 4px;
+  font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.segmented button.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.settings-about { font-size: 13px; color: var(--muted); line-height: 1.6; padding: 12px 14px; }
+.settings-about a { color: inherit; }
+.settings-btn {
+  border: none; background: var(--brand); color: var(--brand-ink); border-radius: 10px;
+  padding: 8px 14px; font-weight: 600; cursor: pointer;
+}
+.settings-btn[hidden] { display: none; }
+
+.settings-row[hidden] { display: none; }
+.settings-row > span:last-child { white-space: nowrap; }

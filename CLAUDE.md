@@ -114,7 +114,11 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Couleurs : ardoise #2E4A62 (principale) + sable #E8C77A (accent : compte à rebours, onglet actif).
   Mode sombre automatique (prefers-color-scheme) ; tout passe par les variables CSS de style.css.
 - Nom provisoire « Bus Belfort » (Lion / Belbus / Prochain envisagés, à décider plus tard).
-- Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
+- Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris, Réglages. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
+- Thème : réglage localStorage "theme" = auto | light | dark, appliqué par l'attribut data-theme de <html>
+  (petit script dans le <head> pour éviter un flash, puis applyTheme() dans app.js qui change aussi le style de carte).
+  Dans style.css, le sombre s'écrit [data-theme="dark"] … (jamais @media prefers-color-scheme).
+- Onglet Réglages : thème, temps de marche et marge du trajet, bouton Installer, validité du GTFS, sources/licences.
 - Icônes : SVG maison dans index.html (<symbol id="i-…">), pas d'émoji. Police du système (aucun téléchargement).
 - Pas d'imitation de la charte Optymo ou Naolib (identité propre).
 - Fond de carte : vectoriel OpenFreeMap (gratuit, sans clé ni quota) dessiné par MapLibre GL 5.24.1
