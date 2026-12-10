@@ -36,7 +36,16 @@ Projet de quelques jours, usage personnel pour l'instant.
 ## Sources de données
 1. API temps réel Optymo (JSON, non documentée, peut casser) :
    https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_urb.php
-   -> Renvoie `[]` la nuit (aucun bus). TOUJOURS vérifier la structure réelle en journée avant de coder le parsing.
+   + flux suburbain : même URL avec `src=itrsub/get_markers_sub.php`. Les deux ont CORS `*`.
+   -> Renvoie `[]` la nuit (aucun bus). Réponse lente (plusieurs secondes).
+   Format vérifié le 2026-12-10 : objet `{ "<pupitre>": {ligne, course, pupitre, horodate, lat, lng, ...} }`
+   - urbain : `course` = destination (ex. "Gare TGV"), `icone` = n° de ligne ou "T"
+     ("T" : sens exact inconnu, observé sur des bus à l'arrêt au terminus)
+   - suburbain : `course` = code de course (ex. "23026"), `trajet` = "Origine/Destination"
+   - `ligne` = route_id du GTFS (ex. "3", "55" pour la ligne X) ; `horodate` = "JJ/MM/AAAA HH:MM" (à la minute)
+   - lat/lng en texte, 4 décimales (~10 m) ; positions mises à jour toutes les ~20 s
+   - Aucun identifiant de voyage GTFS (trip_id) : pour relier un bus à un horaire, il faudra
+     le déduire (ligne + destination + position le long du tracé).
 2. GTFS statique : dataset "Réseau urbain Optymo" sur transport.data.gouv.fr (urbain + suburbain + scolaire).
    Fichier actuel valide du 2026-09-01 au 2027-07-11 (feed_info.txt). À remplacer avant expiration.
 3. GTFS-RT éventuel : non vérifié.
@@ -56,9 +65,9 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Favoris : lignes et arrêts
 
 ## Ordre de développement
-1. GTFS -> JSON + carte (lignes, arrêts, position) + horaires théoriques par arrêt
-2. Analyse de l'API temps réel (en journée) + bus en temps réel sur la carte
-3. Mise en ligne sur GitHub Pages + installation PWA sur le téléphone
+1. FAIT : GTFS -> JSON + carte (lignes, arrêts, position) + horaires théoriques par arrêt
+2. FAIT : bus en temps réel sur la carte (rafraîchi toutes les 15 s, en pause quand l'appli est cachée)
+3. FAIT : mise en ligne sur GitHub Pages. RESTE : installation PWA (manifest + service worker)
 4. Écran "Maison -> UTBM" avec heure limite de départ
 5. Favoris, annoncé vs prédit, finitions
 

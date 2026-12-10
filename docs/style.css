@@ -45,6 +45,16 @@ html, body {
   border: none; background: none; font-size: 20px; padding: 8px; cursor: pointer; color: var(--muted);
 }
 
+/* ---- Bus en temps réel ---- */
+.bus {
+  width: 30px; height: 24px; border-radius: 7px; border: 2px solid #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.bus.waiting { opacity: 0.55; }
+.bus-popup { font-size: 14px; line-height: 1.6; }
+.bus-popup .badge { margin-right: 6px; }
+
 /* ---- Panneau des lignes ---- */
 .panel {
   position: fixed; top: 48px; left: 0; bottom: 0; z-index: 1100;

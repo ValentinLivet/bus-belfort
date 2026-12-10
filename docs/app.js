@@ -44,7 +44,7 @@ const canvas = L.canvas({ tolerance: 8 });
 const $ = (id) => document.getElementById(id);
 
 function setStatus(text) {
-  $("status").textContent = text;
+  $("status").textContent = (state.gtfsExpired ? "⚠ Horaires périmés · " : "") + text;
 }
 
 // Catégorie d'une ligne pour les onglets
@@ -113,6 +113,7 @@ function renderLineList() {
     li.querySelector("input").addEventListener("change", (e) => {
       setRouteVisible(route.id, e.target.checked);
       renderStops();
+      renderBuses();
     });
     list.appendChild(li);
   }
@@ -335,6 +336,144 @@ function locateUser() {
   );
 }
 
+// ---------- Bus en temps réel ----------
+// Deux flux JSON de l'API Optymo (non officielle) : urbain et suburbain.
+// Format (vérifié le 2026-12-10) : objet { "<pupitre>": { ligne, course, pupitre, horodate, lat, lng, ... } }
+//  - urbain    : "course" = destination, "icone" = numéro de ligne ou "T"
+//  - suburbain : "course" = code de course, "trajet" = "Origine/Destination"
+const REALTIME_FEEDS = [
+  { name: "urb", url: "https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_urb.php" },
+  { name: "sub", url: "https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_sub.php" },
+];
+const REALTIME_INTERVAL = 15000;        // rafraîchissement toutes les 15 s
+const STALE_AFTER = 10 * 60 * 1000;     // une position de plus de 10 min est ignorée
+
+const busMarkers = {};                  // id véhicule -> marqueur Leaflet
+let lastVehicles = [];
+let realtimeTimer = null;
+
+// "10/12/2026 14:14" -> Date
+function parseHorodate(text) {
+  const [date, time] = text.split(" ");
+  const [d, m, y] = date.split("/").map(Number);
+  const [h, min] = time.split(":").map(Number);
+  return new Date(y, m - 1, d, h, min);
+}
+
+// Transforme la réponse brute d'un flux en liste de véhicules propres
+function parseFeed(feed, data) {
+  const vehicles = [];
+  for (const raw of Object.values(data || {})) {
+    const lat = parseFloat(raw.lat);
+    const lon = parseFloat(raw.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const destination = raw.trajet ? raw.trajet.split("/").pop() : raw.course;
+    vehicles.push({
+      id: `${feed.name}-${raw.pupitre}`,
+      vehicle: raw.pupitre,
+      routeId: raw.ligne,
+      destination,
+      lat, lon,
+      time: raw.horodate ? parseHorodate(raw.horodate) : null,
+      // Signification exacte de "T" inconnue : observé surtout sur des bus à l'arrêt au terminus
+      waiting: raw.icone === "T",
+    });
+  }
+  return vehicles;
+}
+
+async function fetchRealtime() {
+  const results = await Promise.allSettled(
+    REALTIME_FEEDS.map(async (feed) => {
+      const response = await fetch(feed.url, { cache: "no-store" });
+      if (!response.ok) throw new Error(`${feed.name} : ${response.status}`);
+      return parseFeed(feed, await response.json());
+    }),
+  );
+  const ok = results.filter((r) => r.status === "fulfilled");
+  if (ok.length === 0) throw new Error("Aucun flux temps réel disponible");
+  const now = Date.now();
+  return ok.flatMap((r) => r.value).filter((v) => !v.time || now - v.time < STALE_AFTER);
+}
+
+function busIcon(vehicle) {
+  const route = state.routesById[vehicle.routeId];
+  const bg = route ? route.color : "#666";
+  const fg = route ? route.text : "#fff";
+  const label = route ? route.short : vehicle.routeId;
+  return L.divIcon({
+    className: "",
+    html: `<div class="bus${vehicle.waiting ? " waiting" : ""}" style="background:${bg};color:${fg}">${label}</div>`,
+    iconSize: [30, 24],
+    iconAnchor: [15, 12],
+  });
+}
+
+function busPopup(vehicle) {
+  const route = state.routesById[vehicle.routeId];
+  const minutes = vehicle.time ? Math.max(0, Math.round((Date.now() - vehicle.time) / 60000)) : null;
+  const age = minutes === null ? "" : minutes === 0 ? "à l'instant" : `il y a ${minutes} min`;
+  return `<div class="bus-popup">
+      ${route ? badgeHtml(route) : `<span class="badge" style="background:#666;color:#fff">${vehicle.routeId}</span>`}
+      <strong>→ ${vehicle.destination}</strong><br>
+      ${vehicle.waiting ? "<em>Probablement en attente (terminus ou régulation)</em><br>" : ""}
+      <small>Bus n°${vehicle.vehicle} · position ${age}</small>
+    </div>`;
+}
+
+// Ajoute, déplace ou retire les marqueurs de bus selon la dernière réponse et les lignes visibles
+function renderBuses() {
+  const shown = new Set();
+  for (const vehicle of lastVehicles) {
+    if (!state.visibleRoutes.has(vehicle.routeId)) continue;
+    shown.add(vehicle.id);
+    let marker = busMarkers[vehicle.id];
+    if (!marker) {
+      marker = L.marker([vehicle.lat, vehicle.lon], { zIndexOffset: 1000 }).addTo(map);
+      marker.bindPopup("");
+      busMarkers[vehicle.id] = marker;
+    }
+    marker.setLatLng([vehicle.lat, vehicle.lon]);
+    marker.setIcon(busIcon(vehicle));
+    marker.setPopupContent(busPopup(vehicle));
+  }
+  for (const id of Object.keys(busMarkers)) {
+    if (!shown.has(id)) {
+      map.removeLayer(busMarkers[id]);
+      delete busMarkers[id];
+    }
+  }
+}
+
+async function refreshRealtime() {
+  try {
+    lastVehicles = await fetchRealtime();
+    renderBuses();
+    setStatus(`Temps réel · ${lastVehicles.length} bus · ${formatTime(new Date())}`);
+  } catch (err) {
+    // Mode dégradé : on garde la carte et les horaires théoriques
+    console.warn(err);
+    setStatus("Temps réel indisponible");
+  }
+}
+
+// On n'interroge l'API que quand l'appli est à l'écran (économise batterie et données)
+function startRealtime() {
+  if (realtimeTimer) return;
+  refreshRealtime();
+  realtimeTimer = setInterval(refreshRealtime, REALTIME_INTERVAL);
+}
+
+function stopRealtime() {
+  clearInterval(realtimeTimer);
+  realtimeTimer = null;
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopRealtime();
+  else startRealtime();
+});
+
 // ---------- Démarrage ----------
 
 async function loadJson(path) {
@@ -365,7 +504,9 @@ async function init() {
 
   // Avertit si le fichier GTFS est périmé
   const today = gtfsDate(new Date());
-  setStatus(today > meta.end ? "⚠ Horaires périmés" : "Horaires théoriques");
+  state.gtfsExpired = today > meta.end;
+  setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
+  if (!document.hidden) startRealtime();
 
   // Événements
   $("btn-lines").addEventListener("click", () => ($("panel").hidden ? openPanel() : closePanel()));
@@ -389,11 +530,13 @@ async function init() {
     sortedRoutes().forEach((r) => setRouteVisible(r.id, true));
     renderLineList();
     renderStops();
+    renderBuses();
   });
   $("btn-hide-all").addEventListener("click", () => {
     sortedRoutes().forEach((r) => setRouteVisible(r.id, false));
     renderLineList();
     renderStops();
+    renderBuses();
   });
   $("btn-more").addEventListener("click", () => {
     state.shownCount += DEPARTURES_PAGE;
