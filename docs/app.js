@@ -429,6 +429,7 @@ function setupTheme() {
 function renderSettings() {
   renderTripSettings();
   $("set-motion").checked = motionEnabled;
+  renderReliability();
   applyTheme(); // met à jour le bouton actif
 }
 
@@ -1374,6 +1375,7 @@ function updatePredictions() {
     vehicle.match = m;
     predictions.set(key, { ...m, vehicle: vehicle.vehicle });
   }
+  recordObservations(now);
 }
 
 // Prédiction pour un passage { tripId, day, quayId, time } ; null si aucun bus suivi
@@ -1383,7 +1385,174 @@ function predictionFor(dep) {
   const index = p.trip.times.findIndex(([stopIndex]) => p.stops[stopIndex].id === dep.quayId);
   if (index === -1) return null;
   if (index < p.progress - 0.1) return { passed: true, delay: p.delay, time: dep.time };
-  return { passed: false, delay: p.delay, time: new Date(dep.time.getTime() + p.delay * 1000) };
+  const raw = dep.time.getTime() + p.delay * 1000;
+  // Correction apprise des mesures passées (erreur typique à ce délai), si on en a assez
+  const fix = reliabilityFor((raw - Date.now()) / 60000);
+  const time = new Date(raw - (fix ? fix.bias * 1000 : 0));
+  return { passed: false, delay: p.delay + (fix ? -fix.bias : 0), time, spread: fix ? fix.spread : null };
+}
+
+// ---------- Fiabilité des prévisions ----------
+// La prévision = horaire théorique + retard actuel du bus (on suppose que le retard ne change plus).
+// Pour savoir si c'est juste, l'appli note, pour chaque bus suivi, l'heure prévue à ses prochains
+// arrêts, puis l'heure où il y passe vraiment. Les écarts sont rangés par délai restant
+// ("prévision faite 5 à 10 min avant le passage"…) et servent à :
+//  - corriger l'erreur moyenne (si le bus passe en général 40 s plus tôt que prévu, on l'annonce 40 s plus tôt) ;
+//  - afficher la précision ("fiable à ±1 min").
+// Les mesures restent sur le téléphone (localStorage) et ne se font que quand l'appli est ouverte.
+
+const RELIABILITY_KEY = "predictionLog";
+const RELIABILITY_MAX = 5000;                 // mesures gardées au maximum (les plus récentes)
+const RELIABILITY_MIN_SAMPLES = 60;           // mesures nécessaires avant de corriger…
+const RELIABILITY_MIN_DAYS = 2;               // …réparties sur au moins 2 jours (un seul moment peut tromper)
+const HORIZON_BUCKETS = [2, 5, 10, 20, 30];   // min : tranches 0-2, 2-5, 5-10, 10-20, 20-30
+const HORIZON_LABELS = ["moins de 2 min", "2 à 5 min", "5 à 10 min", "10 à 20 min", "20 à 30 min"];
+
+// Mesure = { t: date (ms), r: ligne, s: arrêt, b: tranche, e: erreur en s (prévu - réel ; > 0 = bus en avance) }
+let reliabilityLog = [];
+try { reliabilityLog = JSON.parse(localStorage.getItem(RELIABILITY_KEY) || "[]"); } catch { reliabilityLog = []; }
+let reliabilityCache = null;                  // statistiques recalculées seulement si de nouvelles mesures
+const forecasts = new Map();                  // "tripId|jour|index" -> { scheduled, routeId, stopId, delays[tranche] }
+const lastProgress = new Map();               // "tripId|jour" -> { progress, seen }
+
+function horizonBucket(minutes) {
+  if (minutes < 0) return -1;
+  return HORIZON_BUCKETS.findIndex((limit) => minutes <= limit);
+}
+
+function quantile(sorted, q) {
+  if (!sorted.length) return 0;
+  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+}
+
+// Par tranche : nombre de mesures, erreur typique (médiane) et précision une fois corrigée
+// (80 % des passages sont à moins de "spread" secondes de la prévision corrigée)
+function reliabilityStats() {
+  if (reliabilityCache) return reliabilityCache;
+  reliabilityCache = HORIZON_BUCKETS.map((_, b) => {
+    const samples = reliabilityLog.filter((m) => m.b === b);
+    const errors = samples.map((m) => m.e).sort((x, y) => x - y);
+    const days = new Set(samples.map((m) => new Date(m.t).toDateString())).size;
+    const bias = quantile(errors, 0.5);
+    const spread = quantile(errors.map((e) => Math.abs(e - bias)).sort((x, y) => x - y), 0.8);
+    return { n: errors.length, days, bias, spread,
+      ready: errors.length >= RELIABILITY_MIN_SAMPLES && days >= RELIABILITY_MIN_DAYS };
+  });
+  return reliabilityCache;
+}
+
+// Correction (s) et précision (s) pour une prévision à "minutes" du passage ; null si pas assez de mesures
+function reliabilityFor(minutes) {
+  const b = horizonBucket(minutes);
+  if (b === -1) return null;
+  const stats = reliabilityStats()[b];
+  return stats.ready ? stats : null;
+}
+
+// Appelée à chaque mise à jour du temps réel, pour chaque bus reconnu
+function recordObservations(now) {
+  let added = 0;
+  for (const vehicle of lastVehicles) {
+    const m = vehicle.match;
+    if (!m || vehicle.waiting) continue;
+    if (vehicle.time && now - vehicle.time > 2 * 60000) continue; // position trop ancienne
+    const seen = observedAt(vehicle, now).getTime();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + m.day).getTime();
+    const tripKey = `${m.trip.tripId}|${m.day}`;
+    const times = m.trip.times;
+
+    // 1) Passages réels : arrêts franchis depuis la position précédente
+    const prev = lastProgress.get(tripKey);
+    if (prev && m.progress > prev.progress && m.progress - prev.progress < 4 && seen > prev.seen) {
+      for (let j = Math.floor(prev.progress) + 1; j <= m.progress && j < times.length; j++) {
+        // Heure du passage : interpolée entre les deux positions
+        const actual = prev.seen + ((j - prev.progress) / (m.progress - prev.progress)) * (seen - prev.seen);
+        const f = forecasts.get(`${tripKey}|${j}`);
+        if (!f) continue;
+        f.delays.forEach((delay, b) => {
+          if (delay === undefined) return;
+          reliabilityLog.push({ t: Date.now(), r: f.routeId, s: f.stopId, b,
+            e: Math.round((f.scheduled + delay * 1000 - actual) / 1000) });
+          added++;
+        });
+        forecasts.delete(`${tripKey}|${j}`);
+      }
+    }
+    if (!prev || m.progress !== prev.progress) lastProgress.set(tripKey, { progress: m.progress, seen });
+
+    // 2) Prévisions pour les prochains arrêts : la première faite dans chaque tranche de délai
+    for (let j = Math.floor(m.progress) + 1; j < times.length; j++) {
+      const scheduled = day + times[j][1] * 1000;
+      const minutes = (scheduled + m.delay * 1000 - now) / 60000;
+      if (minutes > HORIZON_BUCKETS[HORIZON_BUCKETS.length - 1]) break;
+      const b = horizonBucket(minutes);
+      if (b === -1) continue;
+      const key = `${tripKey}|${j}`;
+      let f = forecasts.get(key);
+      if (!f) {
+        f = { scheduled, routeId: vehicle.routeId, stopId: m.stops[times[j][0]].id, delays: [] };
+        forecasts.set(key, f);
+      }
+      if (f.delays[b] === undefined) f.delays[b] = m.delay;
+    }
+  }
+  // Ménage : prévisions dont le passage est loin derrière nous, positions oubliées
+  for (const [key, f] of forecasts) if (now - f.scheduled > 90 * 60000) forecasts.delete(key);
+  for (const [key, p] of lastProgress) if (now - p.seen > 15 * 60000) lastProgress.delete(key);
+  if (added) {
+    if (reliabilityLog.length > RELIABILITY_MAX) reliabilityLog = reliabilityLog.slice(-RELIABILITY_MAX);
+    reliabilityCache = null;
+    try { localStorage.setItem(RELIABILITY_KEY, JSON.stringify(reliabilityLog)); } catch { /* stockage plein */ }
+    if (state.view === "settings") renderReliability();
+  }
+}
+
+// "±1 min", "±30 s"
+function spreadText(seconds) {
+  return seconds < 50 ? `±${Math.max(10, Math.round(seconds / 10) * 10)} s` : `±${Math.round(seconds / 60)} min`;
+}
+
+// "40 s d'avance", "1 min de retard" (par rapport à la prévision non corrigée)
+function biasText(seconds) {
+  const abs = Math.abs(seconds);
+  if (abs < 15) return "pile à l'heure prévue";
+  const amount = abs < 50 ? `${Math.round(abs / 5) * 5} s` : `${Math.round(abs / 6) / 10} min`.replace(".", ",");
+  return seconds > 0 ? `${amount} plus tôt que prévu` : `${amount} plus tard que prévu`;
+}
+
+// Section "Fiabilité des prévisions" de l'onglet Réglages
+function renderReliability() {
+  const stats = reliabilityStats();
+  const total = reliabilityLog.length;
+  const rows = stats.map((s, b) => `
+    <div class="settings-row"><span>Bus annoncé dans ${HORIZON_LABELS[b]}<small>${
+      s.n === 0 ? "pas encore de mesure"
+        : s.ready ? `passe en général ${biasText(s.bias)} · corrigé : ${spreadText(s.spread)}`
+        : `${s.n} mesure${s.n > 1 ? "s" : ""} · correction à partir de ${RELIABILITY_MIN_SAMPLES} mesures sur ${RELIABILITY_MIN_DAYS} jours`}</small></span></div>`).join("");
+  $("reliability").innerHTML = rows;
+  $("reliability-count").textContent = total === 0
+    ? "Aucune mesure pour l'instant : garde l'appli ouverte pendant que des bus circulent."
+    : `${total} passage${total > 1 ? "s" : ""} mesuré${total > 1 ? "s" : ""} depuis le ${
+      new Date(reliabilityLog[0].t).toLocaleDateString("fr-FR")}. Les mesures restent sur ce téléphone.`;
+}
+
+async function exportReliability() {
+  const text = JSON.stringify(reliabilityLog);
+  try {
+    if (navigator.share) await navigator.share({ title: "Mesures Pile Poil", text });
+    else { await navigator.clipboard.writeText(text); alert("Mesures copiées dans le presse-papiers."); }
+  } catch { /* partage annulé */ }
+}
+
+function setupReliability() {
+  $("btn-export-reliability").addEventListener("click", exportReliability);
+  $("btn-reset-reliability").addEventListener("click", () => {
+    if (!confirm("Effacer toutes les mesures de fiabilité ?")) return;
+    reliabilityLog = [];
+    reliabilityCache = null;
+    localStorage.removeItem(RELIABILITY_KEY);
+    renderReliability();
+  });
 }
 
 // "+3 min", "à l'heure", "-1 min"
@@ -1458,6 +1627,7 @@ async function findTrips(fromId, toId, now) {
     if (!dep) continue;
     const delay = dep.prediction ? dep.prediction.delay : null;
     trips.push({
+      spread: dep.prediction ? dep.prediction.spread : null,
       departure: dep.expected,
       scheduled: d.time,
       arrival: new Date(arrival.time.getTime() + (delay || 0) * 1000),
@@ -1477,7 +1647,8 @@ async function findTrips(fromId, toId, now) {
 function tripDelayHtml(t) {
   if (t.delay === null) return `<span class="theoretical">horaire théorique</span>`;
   return `<span class="delay ${delayClass(t.delay)}">temps réel · ${delayText(t.delay)}</span>`
-    + (Math.round(t.delay / 60) !== 0 ? ` · annoncé ${formatTime(t.scheduled)}` : "");
+    + (Math.round(t.delay / 60) !== 0 ? ` · annoncé ${formatTime(t.scheduled)}` : "")
+    + (t.spread !== null && t.spread !== undefined ? ` · fiable à ${spreadText(t.spread)}` : "");
 }
 
 function minutesBetween(later, earlier) {
@@ -1731,6 +1902,7 @@ async function init() {
   setupCredits();
   setupTheme();
   $("set-motion").addEventListener("change", (e) => setMotionEnabled(e.target.checked));
+  setupReliability();
   setupSharing();
   setupTrip();
 

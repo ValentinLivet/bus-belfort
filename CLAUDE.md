@@ -140,6 +140,11 @@ Projet de quelques jours, usage personnel pour l'instant.
   le sens (avant/arrière) vient de rawHeading (déplacement réel, sinon course reconnue). Hors tracé : ancien calcul.
   Dès l'ouverture : sens déduit de la destination affichée (pathTowards : tracé dont le terminus est près
   d'un arrêt de ce nom), et horaires détaillés des lignes affichées chargés pour reconnaître les courses.
+- Fiabilité des prévisions (recordObservations, localStorage "predictionLog") : à chaque mise à jour, l'appli
+  note la prévision (horaire + retard actuel) des prochains arrêts de chaque bus suivi, par tranche de délai
+  (0-2, 2-5, 5-10, 10-20, 20-30 min), puis l'heure de passage réelle (interpolée entre 2 positions).
+  Erreur = prévu - réel. Correction (médiane) et précision (80e centile) appliquées dans predictionFor
+  dès 60 mesures sur 2 jours par tranche. Réglages : tableau, export (partage JSON), effacement.
 - Marqueurs de bus = BusMarker : position au sous-pixel (Leaflet arrondit au pixel entier -> bus qui « tremble »).
 - Mouvement continu (motion/motionFrame, réglage "busMotion") : à chaque image (requestAnimationFrame), le bus avance le long du tracé
   à sa vitesse mesurée (4 m/s par défaut), retard des données (POSITION_LAG) compensé, plafonné au prochain

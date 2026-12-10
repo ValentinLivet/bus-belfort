@@ -403,3 +403,6 @@ button { font: inherit; color: inherit; }
 .brand-name span { color: #C99A3A; }
 [data-theme="dark"] .brand-name span { color: var(--sand); }
 .brand small { color: var(--muted); }
+
+/* Réglages > Fiabilité des prévisions : boutons sous la liste */
+.settings-actions { display: flex; gap: 8px; margin: 0 4px 8px; }

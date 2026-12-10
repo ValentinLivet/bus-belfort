@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -199,6 +199,14 @@
           <span><input id="set-margin" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
       </div>
 
+      <h3 class="section-title">Fiabilité des prévisions</h3>
+      <div class="card settings-list" id="reliability"></div>
+      <p class="hint" id="reliability-count"></p>
+      <div class="settings-actions">
+        <button id="btn-export-reliability" class="settings-btn">Exporter les mesures</button>
+        <button id="btn-reset-reliability" class="settings-btn">Effacer</button>
+      </div>
+
       <h3 class="section-title">Application</h3>
       <div class="card settings-list">
         <div class="settings-row" id="install-row" hidden>
@@ -237,6 +245,6 @@
   <!-- Petit pont entre Leaflet (bus, arrêts…) et MapLibre (fond de carte) -->
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
