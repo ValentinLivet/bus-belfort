@@ -1,0 +1,74 @@
+// Service worker : un petit programme que le navigateur garde en arrière-plan.
+// Il intercepte les téléchargements de l'appli pour la faire marcher sans réseau
+// (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
+
+// À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
+const CACHE = "bus-belfort-v1";
+
+// Fichiers indispensables, téléchargés dès l'installation
+const APP_SHELL = [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "icons/icon-192.png",
+  "data/routes.json",
+  "data/stops.json",
+  "data/calendar.json",
+  "data/meta.json",
+  "data/departures/10139.json", // Multiplexe
+  "data/departures/10148.json", // Sévenans UTBM
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));
+  self.skipWaiting(); // la nouvelle version prend la main sans attendre
+});
+
+self.addEventListener("activate", (event) => {
+  // Supprime les caches des anciennes versions
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+
+  // Temps réel Optymo et fond de carte OpenStreetMap : toujours le réseau, jamais de cache
+  if (url.hostname.endsWith("optymo.fr") || url.hostname.endsWith("openstreetmap.org")) return;
+
+  // Page principale : réseau d'abord (pour avoir les mises à jour), cache si hors ligne
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put("index.html", copy));
+          return response;
+        })
+        .catch(() => caches.match("index.html")),
+    );
+    return;
+  }
+
+  // Le reste (JS, CSS, icônes, données) : réponse immédiate depuis le cache,
+  // et mise à jour du cache en arrière-plan ("stale-while-revalidate")
+  event.respondWith(
+    caches.open(CACHE).then(async (cache) => {
+      const cached = await cache.match(request);
+      const network = fetch(request)
+        .then((response) => {
+          if (response.ok) cache.put(request, response.clone());
+          return response;
+        })
+        .catch(() => cached);
+      return cached || network;
+    }),
+  );
+});

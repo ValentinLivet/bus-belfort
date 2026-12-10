@@ -739,6 +739,33 @@ async function init() {
   }, 30000);
 }
 
+// ---------- Installation (PWA) ----------
+
+// Enregistre le service worker (sw.js) : permet l'installation et le mode hors ligne
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Service worker :", err));
+}
+
+// Chrome Android signale que l'appli est installable : on affiche notre bouton "Installer"
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  $("btn-install").hidden = false;
+});
+$("btn-install").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $("btn-install").hidden = true;
+});
+window.addEventListener("appinstalled", () => ($("btn-install").hidden = true));
+
+// Prévient quand on est hors ligne (le temps réel et le fond de carte ne marchent plus)
+window.addEventListener("offline", () => setStatus("Hors ligne · horaires théoriques"));
+window.addEventListener("online", () => refreshRealtime());
+
 init().catch((err) => {
   setStatus("Erreur de chargement");
   console.error(err);

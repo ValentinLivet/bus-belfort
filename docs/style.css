@@ -26,7 +26,13 @@ html, body {
   background: var(--accent); color: #fff;
 }
 .topbar h1 { font-size: 18px; margin: 0; }
-.status { font-size: 12px; opacity: 0.85; }
+.status { font-size: 12px; opacity: 0.85; margin-left: auto; }
+.topbar h1 { margin-right: 10px; }
+.install-btn {
+  border: 1px solid #fff; background: transparent; color: #fff; border-radius: 14px;
+  padding: 4px 10px; font-size: 13px; cursor: pointer;
+}
+.install-btn[hidden] { display: none; }
 
 #map { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; }
 
