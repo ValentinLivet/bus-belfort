@@ -140,6 +140,7 @@ Projet de quelques jours, usage personnel pour l'instant.
   le sens (avant/arrière) vient de rawHeading (déplacement réel, sinon course reconnue). Hors tracé : ancien calcul.
   Dès l'ouverture : sens déduit de la destination affichée (pathTowards : tracé dont le terminus est près
   d'un arrêt de ce nom), et horaires détaillés des lignes affichées chargés pour reconnaître les courses.
+- Marqueurs de bus = BusMarker : position au sous-pixel (Leaflet arrondit au pixel entier -> bus qui « tremble »).
 - Mouvement continu (motion/motionFrame, réglage "busMotion") : à chaque image (requestAnimationFrame), le bus avance le long du tracé
   à sa vitesse mesurée (4 m/s par défaut), retard des données (POSITION_LAG) compensé, plafonné au prochain
   arrêt de sa course (150 m sinon) et à 60 s d'estimation ; jamais de marche arrière sauf écart > 250 m ;

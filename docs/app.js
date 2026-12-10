@@ -940,6 +940,17 @@ function glideMarker(marker, target, duration = GLIDE_DURATION, linear = false) 
   marker.glideFrame = requestAnimationFrame(step);
 }
 
+// Marqueur de bus placé au sous-pixel près. Leaflet arrondit normalement la position au pixel
+// entier : un bus qui avance lentement saute alors d'un pixel à la fois, en alternant horizontal
+// et vertical, ce qui le fait "trembler" (vu sur une vidéo du téléphone).
+const BusMarker = L.Marker.extend({
+  update() {
+    // latLngToLayerPoint arrondit aussi : on refait le calcul sans arrondi
+    if (this._icon && this._map) this._setPos(this._map.project(this._latlng).subtract(this._map.getPixelOrigin()));
+    return this;
+  },
+});
+
 // Ajoute, déplace ou retire les marqueurs de bus selon la dernière réponse et les lignes visibles
 function renderBuses() {
   const shown = new Set();
@@ -957,7 +968,7 @@ function renderBuses() {
     }
     let marker = busMarkers[vehicle.id];
     if (!marker) {
-      marker = L.marker(position, { zIndexOffset: 1000 }).addTo(map);
+      marker = new BusMarker(position, { zIndexOffset: 1000 }).addTo(map);
       marker.bindPopup("");
       busMarkers[vehicle.id] = marker;
     } else if (!moving) {
